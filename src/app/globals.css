@@ -293,11 +293,16 @@ body {
 .ticket-fine {
   font-size: 10px;
 }
-/* QR del comprobante: unos 32 mm, centrado, módulos con bordes nítidos (sin suavizado) y colores tal cual al imprimir. */
+/*
+ * QR del comprobante: cada módulo mide 0,75 mm (6 puntos exactos a 203 dpi, la resolución común de las
+ * ticketeras de 80 mm), así que el ancho sale de la cantidad de módulos y no se ve borroso. Centrado, bordes
+ * nítidos (sin suavizado) y colores tal cual al imprimir.
+ */
 .ticket-qr {
+  --qr-module: 0.75mm;
   display: block;
-  width: 32mm;
-  height: 32mm;
+  width: calc(var(--qr-modules, 41) * var(--qr-module));
+  height: calc(var(--qr-modules, 41) * var(--qr-module));
   margin: 0 auto;
   image-rendering: pixelated;
   -webkit-print-color-adjust: exact;
@@ -332,8 +337,6 @@ body {
     color: #000 !important;
   }
   .print-root .ticket-qr {
-    width: 32mm;
-    height: 32mm;
     shape-rendering: crispEdges;
     break-inside: avoid;
   }
