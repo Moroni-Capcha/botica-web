@@ -132,7 +132,7 @@ export function VoucherDialog({ row, now, pharmacy, branch, products, writable, 
         <div className="max-h-[60dvh] overflow-auto rounded-xl bg-sunken p-2" role="region" aria-label="Vista del ticket" tabIndex={0}>
           <div className="mx-auto w-fit shadow-subtle">
             {voucher ? (
-              <SaleTicket sale={voucher.sale} electronic={{ status: voucher.status, voided: voucher.voided }} pharmacy={pharmacy} branch={branch} products={products} />
+              <SaleTicket sale={voucher.sale} electronic={voucher} pharmacy={pharmacy} branch={branch} products={products} />
             ) : (
               note && <CreditNoteTicket note={note} pharmacy={pharmacy} branch={branch} products={products} />
             )}
@@ -142,7 +142,7 @@ export function VoucherDialog({ row, now, pharmacy, branch, products, writable, 
 
       <PrintRoot>
         {voucher ? (
-          <SaleTicket sale={voucher.sale} electronic={{ status: voucher.status, voided: voucher.voided }} pharmacy={pharmacy} branch={branch} products={products} />
+          <SaleTicket sale={voucher.sale} electronic={voucher} pharmacy={pharmacy} branch={branch} products={products} />
         ) : (
           note && <CreditNoteTicket note={note} pharmacy={pharmacy} branch={branch} products={products} />
         )}
