@@ -653,7 +653,7 @@ Pantalla `Auditoría` (módulo `auditoria`, solo `admin`, incluido desde el Plan
 
 - `before` / `after`: resumen corto con valores simples (texto, número, sí/no, `null`) o `null` si no aplica (una venta solo trae `after`). Las claves se traducen en el front (`FIELD_LABELS` de `src/lib/domain/audit.ts`); una clave desconocida se muestra tal cual. **Nunca** se guardan DNI, RUC de clientes, nombres de clientes, PIN ni contraseñas: de un cambio de PIN solo queda `pinChanged: true`.
 - `userId` es `null` cuando no hay cuenta: un intento de ingreso con un usuario que no existe, o una acción de Digi!HME (`role: null`, `userName: "Digi!HME"`).
-- `entity`: `sesion`, `venta`, `comprobante`, `nota_credito`, `producto`, `lote`, `compra`, `traslado`, `caja`, `cuenta`, `local`, `botica`, `reglas`, `plan`.
+- `entity`: `sesion`, `venta`, `comprobante`, `nota_credito`, `producto`, `lote`, `compra`, `traslado`, `caja`, `cuenta`, `local`, `botica`, `reglas`, `plan`, `asistencia`, `trabajador`.
 - `action` (el front muestra la etiqueta en español; un código nuevo se muestra tal cual):
 
 | Grupo | `action` |
@@ -664,9 +664,11 @@ Pantalla `Auditoría` (módulo `auditoria`, solo `admin`, incluido desde el Plan
 | Stock | `compra_registrada`, `baja_registrada`, `descuento_lote`, `traslado_enviado`, `traslado_pedido`, `traslado_despachado`, `traslado_recibido`, `traslado_anulado` |
 | Caja | `caja_abierta`, `caja_cerrada`, `movimiento_caja` |
 | Cuentas | `cuenta_creada`, `cuenta_editada` (incluye cambios de rol, local, estado y PIN) |
+| Personal y asistencia | `marca_manual` (entidad `asistencia`; `entityLabel` = nombre del trabajador; `after`: `type`, `at`, `reason`), `trabajador_creado` y `trabajador_editado` (entidad `trabajador`; claves `name`, `role`, `branch`, `start`, `end`, `days` como `1,2,3` con 0 = domingo, `active`; de un cambio de PIN solo queda `pinChanged: true`) |
 | Ajustes | `botica_editada`, `reglas_editadas`, `local_creado`, `local_editado`, `local_desactivado`, `local_activado` |
 | Digi!HME | `plan_cambiado`, `prueba_extendida`, `cuenta_suspendida`, `cuenta_reactivada` (con el motivo en `after.reason`) |
 
+- La marcación pública del equipo del local (`POST /attendance/clock`) **no** se registra: no hay sesión y cada marca ya es su propio registro. Una edición de trabajador que no cambia nada no deja entrada.
 - Solo se registran las acciones que **se completaron**; la excepción es `sesion_fallida`. Una escritura rechazada (por ejemplo `CUENTA_SUSPENDIDA`) no deja entrada.
 
 ### Consola interna de Digi!HME (décima entrega)

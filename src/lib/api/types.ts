@@ -942,10 +942,11 @@ export type AuditAction =
   | "traslado_enviado" | "traslado_pedido" | "traslado_despachado" | "traslado_recibido" | "traslado_anulado"
   | "caja_abierta" | "caja_cerrada" | "movimiento_caja"
   | "cuenta_creada" | "cuenta_editada"
+  | "marca_manual" | "trabajador_creado" | "trabajador_editado"
   | "botica_editada" | "reglas_editadas" | "local_creado" | "local_editado" | "local_desactivado" | "local_activado"
   | "plan_cambiado" | "prueba_extendida" | "cuenta_suspendida" | "cuenta_reactivada";
 
-export type AuditEntity = "sesion" | "venta" | "comprobante" | "nota_credito" | "producto" | "lote" | "compra" | "traslado" | "caja" | "cuenta" | "local" | "botica" | "reglas" | "plan";
+export type AuditEntity = "sesion" | "venta" | "comprobante" | "nota_credito" | "producto" | "lote" | "compra" | "traslado" | "caja" | "cuenta" | "local" | "botica" | "reglas" | "plan" | "asistencia" | "trabajador";
 
 export type AuditValue = string | number | boolean | null;
 /** Resumen corto de un estado (antes o después). Nunca lleva DNI, nombres de clientes, PIN ni contraseñas. */

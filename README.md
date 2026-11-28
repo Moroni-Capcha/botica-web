@@ -140,7 +140,7 @@ src/
   features/cash/        Caja: turno, movimientos, arqueo, historial de cierres
   features/vouchers/    Comprobantes: lista y filtros, detalle, anular, nota de crédito, ticket de 80 mm, Excel
   features/platform/    Consola interna de Digi!HME: ingreso del operador, boticas, plan y estado
-  features/audit/       Auditoría: filtros, páginas en el servidor y Excel
+  features/audit/       Auditoría: filtros, páginas en el servidor y Excel (incluye personal y asistencia: marcas manuales y altas o cambios de trabajadores)
   features/attendance/  Asistencia: marcación, hoy, historial, resumen, personal
   features/dashboard/   Panel del día
   features/customers/   Clientes: cartera, ficha, tratamientos, recompras

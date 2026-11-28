@@ -24,7 +24,7 @@ Print the SUNAT QR and hash on the 80 mm ticket, and show every audit action the
 - [x] T1 Contract: `hash`/`qr` in `docs/API.md`, `types.ts`, `http.ts` passthrough, mock (`client.ts`, bump `VERSION`), tests. Route: delegated writer (front). Evidence: typecheck clean, 516 tests pass (57 files); commit feat(vouchers) T1 on this branch.
 - [x] T2 QR encoder: `src/lib/qr/` (byte mode, error correction M, versions as needed), SVG output, tests (Reed-Solomon, format bits, structure). Route: delegated writer (front). Evidence: typecheck clean, 549 tests pass (60 files); also decoded 24 generated symbols with zxing-cpp and matched segno matrices (outside repo).
 - [x] T3 Ticket: print `hash` and QR for sale and credit-note tickets, `@media print` sizing in `globals.css`. Route: delegated writer (front). Evidence: typecheck clean, 552 tests pass (61 files); vitest esbuild jsx automatic added so component tests can render.
-- [ ] T4 Audit labels: `AuditAction`/`AuditEntity`, `ACTION_GROUPS`, `ENTITY_LABEL`, mock rules in `mock/audit.ts` for manual marks and workers, `docs/API.md`, tests. Route: delegated writer (front).
+- [x] T4 Audit labels: `AuditAction`/`AuditEntity`, `ACTION_GROUPS`, `ENTITY_LABEL`, mock rules in `mock/audit.ts` for manual marks and workers, `docs/API.md`, tests. Route: delegated writer (front). Evidence: typecheck clean, 558 tests pass (61 files).
 - [ ] T5 Backend (`digi-hme-api`): `hash`/`qr` on voucher and credit-note DTOs, billing adapter returns them (fake provider generates), QR built per SUNAT format, tests. Route: delegated writer (backend repo).
 
 ## Progress

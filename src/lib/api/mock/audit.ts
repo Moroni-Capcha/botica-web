@@ -7,7 +7,7 @@
  */
 import type { ApiClient } from "../contract";
 import { ApiError } from "../errors";
-import type { AuditAction, AuditEntity, AuditEntry, AuditFields, Branch, Lot, Pharmacy, Product, Role, RulesInput, Sale, Transfer } from "../types";
+import type { AuditAction, AuditEntity, AuditEntry, AuditFields, Branch, Lot, Pharmacy, Product, Role, RulesInput, Sale, Transfer, Worker } from "../types";
 import { diffFields, maskEmail } from "@/lib/domain/audit";
 
 /** Cuántas entradas conserva el mock (el navegador tiene poco espacio). El backend real las conserva todas. */
@@ -38,6 +38,7 @@ export interface AuditDraft {
 
 /** Lo que las reglas pueden consultar del estado actual (siempre copias o datos simples). */
 export interface AuditLookup {
+  worker(id: string): Worker | undefined;
   staff(id: string): { name: string; role: Role; branchId: string | null; active: boolean } | undefined;
   product(id: number): Product | undefined;
   branch(id: string): Branch | undefined;
@@ -118,6 +119,9 @@ const flattenRules = (r: RulesInput): AuditFields => {
 const accountFields = (a: { name: string; role: Role; branchId: string | null; active: boolean }): AuditFields => ({ name: a.name, role: a.role, branchId: a.branchId, active: a.active });
 const pharmacyFields = (p: Pharmacy): AuditFields => ({ name: p.name, tagline: p.tagline, ruc: p.ruc, legalName: p.legalName, fiscalAddress: p.fiscalAddress, phone: p.phone, brand: p.brand, accent: p.accent });
 const branchFields = (b: Pick<Branch, "name" | "address" | "series">): AuditFields => ({ name: b.name, address: b.address, series: b.series });
+
+/** Del trabajador se guarda cargo, local, horario y estado; nunca el PIN (un cambio es solo `pinChanged`). */
+const workerFields = (w: Worker): AuditFields => ({ role: w.role, branch: w.branchId, start: w.schedule.start, end: w.schedule.end, days: w.schedule.days.join(","), active: w.active });
 
 const sessionActor = (u: { id: string; name: string; role: Role; branchId: string | null }): AuditActor => ({ id: u.id, name: u.name, role: u.role, branchId: u.branchId });
 
@@ -212,6 +216,26 @@ export const AUDIT_RULES: { [K in keyof ApiClient]?: Rule<K, any> } = {
       const change = diffFields(before ?? {}, after);
       return change ? { action: "cuenta_editada", entity: "cuenta", entityId: result.id, entityLabel: result.name, branchId: result.branchId, ...change } : null;
     },
+  }),
+
+  /* Personal y asistencia (la marcación pública con PIN no se registra: cada marca ya es su propio registro) */
+  createWorker: rule<"createWorker">({
+    ok: ({ result }) => ({ action: "trabajador_creado", entity: "trabajador", entityId: result.id, entityLabel: result.name, branchId: result.branchId, after: { name: result.name, ...workerFields(result) } }),
+  }),
+  updateWorker: rule<"updateWorker", AuditFields | null>({
+    before: (args, look) => {
+      const w = look.worker(args[0]);
+      return w ? { name: w.name, ...workerFields(w) } : null;
+    },
+    ok: ({ args, result, before }) => {
+      if (!before) return null;
+      const change = diffFields(before, { name: result.name, ...workerFields(result), ...(args[1].pin ? { pinChanged: true } : {}) });
+      return change ? { action: "trabajador_editado", entity: "trabajador", entityId: result.id, entityLabel: result.name, branchId: result.branchId, ...change } : null;
+    },
+  }),
+  addManualMark: rule<"addManualMark", string>({
+    before: (args, look) => look.worker(args[0].workerId)?.name ?? args[0].workerId,
+    ok: ({ result, before }) => ({ action: "marca_manual", entity: "asistencia", entityId: String(result.id), entityLabel: before, branchId: result.branchId, after: { type: result.type, at: result.at, reason: result.note } }),
   }),
 
   /* Ajustes */

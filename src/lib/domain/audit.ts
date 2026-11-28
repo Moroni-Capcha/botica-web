@@ -4,7 +4,7 @@
  * Nunca se muestran ni se guardan DNI, nombres de clientes, PIN ni contraseñas.
  */
 import type { AuditAction, AuditEntity, AuditEntry, AuditFields, AuditValue } from "@/lib/api/types";
-import { soles } from "@/lib/format";
+import { dateShort, soles, timeShort } from "@/lib/format";
 
 const DAY = 86_400_000;
 export const AUDIT_MAX_DAYS = 370;
@@ -42,6 +42,10 @@ export const ACTION_GROUPS: { id: string; label: string; actions: { id: AuditAct
     actions: [{ id: "cuenta_creada", label: "Creó una cuenta" }, { id: "cuenta_editada", label: "Cambió una cuenta" }],
   },
   {
+    id: "personal", label: "Personal y asistencia",
+    actions: [{ id: "marca_manual", label: "Registró una marca manual" }, { id: "trabajador_creado", label: "Dio de alta a un trabajador" }, { id: "trabajador_editado", label: "Cambió los datos de un trabajador" }],
+  },
+  {
     id: "ajustes", label: "Ajustes",
     actions: [
       { id: "botica_editada", label: "Cambió los datos de la botica" }, { id: "reglas_editadas", label: "Cambió las reglas" }, { id: "local_creado", label: "Creó un local" },
@@ -61,7 +65,7 @@ export const ACTION_LABEL = Object.fromEntries(ACTION_GROUPS.flatMap((g) => g.ac
 
 export const ENTITY_LABEL: Record<AuditEntity, string> = {
   sesion: "Sesión", venta: "Venta", comprobante: "Comprobante", nota_credito: "Nota de crédito", producto: "Producto", lote: "Lote", compra: "Compra",
-  traslado: "Traslado", caja: "Caja", cuenta: "Cuenta", local: "Local", botica: "Botica", reglas: "Reglas", plan: "Plan",
+  traslado: "Traslado", caja: "Caja", cuenta: "Cuenta", local: "Local", botica: "Botica", reglas: "Reglas", plan: "Plan", asistencia: "Asistencia", trabajador: "Trabajador",
 };
 
 const has = (map: object, key: string): boolean => Object.prototype.hasOwnProperty.call(map, key);
@@ -77,7 +81,7 @@ export function actorRole(e: Pick<AuditEntry, "role" | "userId" | "action">): st
   return e.action === "sesion_fallida" ? "Sin identificar" : "Digi!HME";
 }
 
-type Kind = "money" | "bool" | "pct" | "enum" | "branch";
+type Kind = "money" | "bool" | "pct" | "enum" | "branch" | "datetime" | "days";
 export const FIELD_LABELS: Record<string, { label: string; kind?: Kind }> = {
   total: { label: "Total", kind: "money" }, method: { label: "Pago", kind: "enum" }, document: { label: "Documento", kind: "enum" }, items: { label: "Productos" },
   offline: { label: "Hecha sin conexión", kind: "bool" }, status: { label: "Estado", kind: "enum" }, reason: { label: "Motivo" }, returnStock: { label: "Devolvió al stock", kind: "bool" },
@@ -90,7 +94,8 @@ export const FIELD_LABELS: Record<string, { label: string; kind?: Kind }> = {
   counted: { label: "Contado", kind: "money" }, difference: { label: "Diferencia", kind: "money" }, tickets: { label: "Tickets" }, amount: { label: "Monto", kind: "money" },
   note: { label: "Detalle" }, tagline: { label: "Eslogan" }, ruc: { label: "RUC" }, legalName: { label: "Razón social" }, fiscalAddress: { label: "Dirección fiscal" }, phone: { label: "Teléfono" }, brand: { label: "Color principal" }, accent: { label: "Color de acento" },
   series: { label: "Serie" }, address: { label: "Dirección" }, via: { label: "Forma de ingreso", kind: "enum" }, email: { label: "Correo" }, plan: { label: "Plan" },
-  maxBranches: { label: "Locales permitidos" }, trialEndsAt: { label: "Fin de la prueba" }, days: { label: "Días" },
+  at: { label: "Hora de la marca", kind: "datetime" }, branch: { label: "Local", kind: "branch" }, start: { label: "Hora de entrada" }, end: { label: "Hora de salida" },
+  maxBranches: { label: "Locales permitidos" }, trialEndsAt: { label: "Fin de la prueba" }, days: { label: "Días", kind: "days" },
   "expiry.red": { label: "Vencimiento crítico (días)" }, "expiry.yellow": { label: "Vencimiento por vencer (días)" }, "purchasing.coverDays": { label: "Días de cobertura de compra" },
   "purchasing.minShelfDays": { label: "Vida útil mínima al comprar (días)" }, "attendance.toleranceMinutes": { label: "Tolerancia de tardanza (min)" },
   "attendance.breakMinutes": { label: "Refrigerio (min)" }, "attendance.overtimeAfterMinutes": { label: "Horas extra desde (min)" },
@@ -101,6 +106,7 @@ const ENUM_LABEL: Record<string, string> = {
   merma: "Merma", devolucion: "Devolución", ingreso: "Ingreso", egreso: "Egreso", retiro: "Retiro", libre: "Venta libre", receta: "Con receta", controlado: "Controlado",
   aceptado: "Aceptado", anulado: "Anulado", pendiente: "Pendiente", rechazado: "Rechazado", solicitado: "Solicitado", en_transito: "En camino", recibido: "Recibido",
   trial: "En prueba", active: "Activa", overdue: "Vencida", suspended: "Suspendida", pin: "PIN", correo: "Correo y contraseña",
+  entrada: "Entrada", ref_ini: "Inicio de refrigerio", ref_fin: "Fin de refrigerio", salida: "Salida",
 };
 
 export interface FormatContext {
@@ -110,6 +116,12 @@ export interface FormatContext {
 
 const kindOf = (key: string): Kind | undefined => (has(FIELD_LABELS, key) ? FIELD_LABELS[key]!.kind : undefined);
 
+const DAY_NAMES = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+
+/** Horario de un trabajador: "1,2,3" (0 = domingo) → "lun, mar, mié". Los días de prórroga de una prueba son un número y no pasan por aquí. */
+const formatDays = (value: string): string =>
+  value.split(",").map((d) => DAY_NAMES[Number(d)] ?? d).join(", ");
+
 /** Un valor listo para leer: soles, porcentaje, Sí/No o el nombre de un local según la clave. */
 export function formatValue(key: string, value: AuditValue | undefined, ctx: FormatContext = {}): string {
   if (value === null || value === undefined || value === "") return "—";
@@ -117,6 +129,8 @@ export function formatValue(key: string, value: AuditValue | undefined, ctx: For
   if (typeof value === "boolean") return value ? "Sí" : "No";
   if (typeof value === "number") return kind === "money" ? soles(value) : kind === "pct" ? `${Math.round(value * 100)} %` : value.toLocaleString("es-PE");
   if (kind === "branch") return ctx.branchName ? ctx.branchName(value) : value;
+  if (kind === "datetime") return Number.isNaN(Date.parse(value)) ? value : `${dateShort(value)} ${timeShort(value)}`;
+  if (kind === "days") return formatDays(value);
   if (kind === "enum") return has(ENUM_LABEL, value) ? ENUM_LABEL[value]! : value;
   return value;
 }

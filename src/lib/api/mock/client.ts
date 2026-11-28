@@ -2079,6 +2079,12 @@ export function createMockClient(): ApiClient {
     const d = get();
     return {
       staff: (id) => d.staff.find((x) => x.id === id),
+      worker: (id) => {
+        const w = d.workers.find((x) => x.id === id);
+        if (!w) return undefined;
+        const { pin: _pin, ...rest } = w;
+        return { ...rest, schedule: { ...rest.schedule, days: [...rest.schedule.days] } };
+      },
       product: (id) => d.products.find((x) => x.id === id),
       branch: (id) => d.branches.find((x) => x.id === id),
       lot: (id) => d.lots.find((x) => x.id === id),
