@@ -586,13 +586,17 @@ Pantalla `Comprobantes` (módulo `comprobantes`, incluido en todos los planes). 
   "total": 9.6, "taxBase": 8.14, "igv": 1.46,
   "status": "aceptado",
   "sunat": { "code": "0", "message": "La Boleta numero B001-000123, ha sido aceptada", "at": "2026-10-26T10:15:04-05:00" },
-  "attempts": 1, "voided": null, "creditedTotal": 0,
+  "attempts": 1,
+  "hash": "Zk3q0v1m0o7dX1y2cW9sT4pQe8A=",
+  "qr": "20609876543|03|B001|000123|1.46|9.60|2026-10-26|1|40125588|",
+  "voided": null, "creditedTotal": 0,
   "sale": { "...": "la Sale completa, con items y lotes" }
 }
 ```
 
 - `id` es el mismo de la venta. `creditedTotal` suma las notas de crédito que no fueron rechazadas y `creditNotes` trae todas las notas emitidas sobre el comprobante (de cualquier fecha), la más antigua primero: con eso el front calcula lo que aún se puede devolver.
 - `voided` es `null` o `{ at, by, reason, ticket }` (el `ticket` de la comunicación de baja).
+- `hash` y `qr` (también en `CreditNote`) son `string | null` y valen `null` mientras el proveedor no acepta el documento (`pendiente` o `rechazado`). `hash` es el `DigestValue` de la firma del XML, en base64. `qr` es el **texto** que el front dibuja como código QR, con el formato de SUNAT: `RUC|tipo|serie|numero|IGV|total|fecha|tipoDocCliente|docCliente|`. `tipo`: `01` factura, `03` boleta, `07` nota de crédito. `serie` y `numero` son las dos partes del número (`B001-000123` → `B001|000123`). `IGV` y `total` con 2 decimales. `fecha` `YYYY-MM-DD` en hora de Lima. Documento del cliente: `6` RUC, `1` DNI y `-|-` si no hay documento. Termina con `|`. El front no recalcula nada: imprime lo que llega. El texto de ejemplo lo arma `buildSunatQr` (`src/lib/domain/sunat-qr.ts`, con pruebas) y conviene que el backend use los mismos casos.
 
 `GET /credit-notes?from=&to=&branchId=` → `CreditNote[]`, mismas reglas de fechas y local.
 
@@ -627,7 +631,7 @@ Pantalla `Comprobantes` (módulo `comprobantes`, incluido en todos los planes). 
 - Las unidades que vuelven al stock regresan a los lotes de la venta en el orden en que salieron y entran al kardex como `devolucion` con la referencia `Nota de crédito BC01-000001`.
 - **Dinero.** Una nota de crédito válida (no rechazada ni anulada) resta de la venta neta, con IGV, en el día y el turno en que se **emitió**, no en los de la venta. Las notas parciales restan solo lo acreditado. Con devolución de stock, el costo se revierte al costo del lote de origen para que el margen siga bien; sin devolución, resta venta pero no costo. Aplica a: cierre de caja y efectivo esperado (solo lo pagado en efectivo; Yape y tarjeta se muestran como devoluciones por método), panel, reportes, compras del cliente y velocidad de venta (`GET /sales/velocity`: lo devuelto baja las unidades). Detalle de los campos en Caja, Panel del día, Reportes y Clientes. Un comprobante anulado no admite notas y uno con nota no se anula, así que nunca se resta dos veces.
 
-**Ticket de 80 mm.** La impresión se hace en el front (`@media print`, 80 mm de ancho) para la venta y la nota de crédito; el backend no genera PDF. El código QR y el hash de la representación impresa los entrega el proveedor de facturación y se agregarán al ticket cuando el contrato los incluya.
+**Ticket de 80 mm.** La impresión se hace en el front (`@media print`, 80 mm de ancho) para la venta y la nota de crédito; el backend no genera PDF. El código QR y el hash de la representación impresa los entrega el proveedor de facturación en `qr` y `hash` (ver arriba); el ticket los imprime solo cuando llegan, nunca los inventa.
 
 ### Auditoría (décima entrega)
 

@@ -510,7 +510,7 @@ Cosas que no se pudieron confirmar con el código ni con `API.md`. Cada una trae
 7. **Permisos por endpoint no especificados:** ¿quién puede `PATCH /lots/discount` y `POST /lots/:id/write-off` (solo su local, entendido), `POST /customers`, `PUT /customers/:id` y `POST /purchases`? Y la lista exacta de `user.permissions` por rol (el mock tiene una; `API.md` dice "los define el backend"). Además `GET /reports/sales` acepta encargado, pero el mock no le da el módulo `reportes`.
 8. **Venta offline que llega con la caja cerrada:** hoy es rechazo definitivo (`CAJA_CERRADA`). ¿El servidor debe aceptarla por `soldAt` (hora real del cobro) y asignarla al turno que estaba abierto entonces?
 9. **Token:** ¿Bearer en `sessionStorage` (como hoy) o cookie httpOnly (exige cambio en `token.ts` y `credentials: "include"` en `http.ts`)? ¿Cuánto dura la sesión (el mock usa 12 h)? ¿Hay refresco de token?
-10. **QR y hash de la representación impresa:** el contrato no los tiene (`Voucher` y `Sale` no traen `qr` ni `hash`; no existe en `types.ts`). ¿Qué proveedor de facturación se usa y cuándo se añaden esos campos?
+10. ~~**QR y hash de la representación impresa**~~ Resuelta por contrato: `ElectronicState` trae `hash` y `qr` (ver "Ticket: QR y hash"). Queda por decidir qué proveedor de facturación los entrega.
 11. **Subdominio o `X-Botica`:** `API.md` permite ambos. ¿Se implementa solo el header por ahora?
 12. **Cuentas de operador de la plataforma:** no existe endpoint para crearlas (solo la del mock). ¿Se siembran por script?
 13. **Zona horaria de los instantes:** el mock guarda UTC (`toISOString`) y `API.md` muestra `-05:00`. ¿Se acepta UTC con `Z` siempre?
@@ -530,4 +530,9 @@ Cosas que no se pudieron confirmar con el código ni con `API.md`. Cada una trae
 
 ## Ticket: QR y hash
 
-El ticket de 80 mm ya imprime razón social, RUC, dirección fiscal y el monto en letras. Falta lo que solo puede dar el backend: cada `Voucher` debe devolver el **hash** (valor resumen) y el **contenido del QR** que SUNAT exige en la representación impresa. Cuando lleguen, el front los imprimirá debajo de los totales. Hoy no se imprime nada de esto ni se inventa ningún valor.
+El ticket de 80 mm imprime razón social, RUC, dirección fiscal, el monto en letras y, desde este contrato, el QR y el hash. Cada `Voucher` y cada `CreditNote` devuelve:
+
+- `hash`: el `DigestValue` de la firma del XML, en base64. Es `null` hasta que el proveedor acepta el documento.
+- `qr`: el **texto** del código QR con el formato de SUNAT `RUC|tipo|serie|numero|IGV|total|fecha|tipoDocCliente|docCliente|` (tipo `01` factura, `03` boleta, `07` nota de crédito; fecha `YYYY-MM-DD` en Lima; cliente `6` RUC, `1` DNI, `-|-` sin documento; importes con 2 decimales). También `null` hasta la aceptación.
+
+El front dibuja el QR con su propio codificador y lo imprime debajo de los totales junto al hash; si llegan `null` no imprime nada ni inventa valores. Los mismos casos de armado están en `src/lib/domain/sunat-qr.test.ts`. Detalle en `docs/API.md` (Comprobantes).

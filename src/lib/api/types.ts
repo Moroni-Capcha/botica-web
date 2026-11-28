@@ -808,6 +808,18 @@ export interface ElectronicState {
   sunat: SunatResponse | null;
   /** Veces que se envió a SUNAT (el envío original cuenta como 1). */
   attempts: number;
+  /**
+   * Hash del comprobante: DigestValue de la firma del XML, en base64 (28 caracteres si es SHA-1).
+   * Va impreso en el ticket. Es null mientras el proveedor no acepta el documento.
+   */
+  hash: string | null;
+  /**
+   * Texto que se dibuja en el código QR del ticket, formato SUNAT:
+   * `RUC|tipo|serie|numero|IGV|total|fecha|tipoDocCliente|docCliente|`
+   * (tipo 01 factura, 03 boleta, 07 nota de crédito; fecha YYYY-MM-DD en Lima; cliente 6 RUC, 1 DNI, `-` sin documento).
+   * Es null mientras el proveedor no acepta el documento.
+   */
+  qr: string | null;
 }
 
 export interface VoidInfo {
