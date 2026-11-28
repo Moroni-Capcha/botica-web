@@ -54,7 +54,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const current = NAV.find((n) => pathname.startsWith(n.href));
 
   return (
-    <div className="flex h-dvh w-full overflow-hidden bg-canvas text-fg">
+    <div className="relative flex h-dvh w-full overflow-hidden bg-canvas text-fg">
       <Sidebar user={session.user} onLogout={logout} />
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar title={current?.label ?? ""} section={current?.group} user={session.user} onLogout={logout} />

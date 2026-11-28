@@ -132,7 +132,7 @@ export function AttendanceScreen() {
             <Kpi icon={UserCheck} label="En el local ahora" value={`${count(["en_turno", "refrigerio"])} de ${today.filter((r) => r.scheduled).length}`} hint={`${count(["refrigerio"])} en refrigerio`} loading={isLoading} />
             <Kpi icon={Clock3} label="Tardanzas hoy" value={String(lateToday.length)} hint={lateToday.map((r) => `${firstName(r.worker.name)} ${r.late} min`).join(" · ") || "Todos a tiempo"} iconClass={lateToday.length ? "text-danger-fg" : undefined} valueClass={lateToday.length ? "text-danger-fg" : undefined} loading={isLoading} />
             <Kpi icon={UserX} label="Sin marcar entrada" value={String(count(["no_llega", "falta"]))} hint="Ya pasó su hora de ingreso" iconClass={count(["no_llega", "falta"]) ? "text-warning-fg" : undefined} valueClass={count(["no_llega", "falta"]) ? "text-warning-fg" : undefined} loading={isLoading} />
-            <Kpi icon={Timer} label="Horas trabajadas hoy" value={fmtHours(today.reduce((s, r) => s + r.worked, 0))} hint="Todo el personal" loading={isLoading} />
+            <Kpi icon={Timer} label="Horas hoy" value={fmtHours(today.reduce((s, r) => s + r.worked, 0))} hint="Todo el personal" loading={isLoading} />
           </div>
           <Card as="section" padding="none" className="overflow-hidden" aria-labelledby="att-today">
             <div className="border-b border-line-soft p-4 sm:px-5">
