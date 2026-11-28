@@ -39,41 +39,73 @@ Cualquier respuesta 4xx o 5xx trae este cuerpo. El front muestra `message` tal c
 { "code": "STOCK_INSUFICIENTE", "message": "No hay stock suficiente de Amoxicilina 500 mg en este local.", "details": { "productId": 7 } }
 ```
 
-| HTTP | `code` | Cuándo |
-| --- | --- | --- |
-| 401 | `PIN_INVALIDO` | Usuario o PIN incorrectos |
-| 401 | `CREDENCIALES_INVALIDAS` | Correo o contraseña del dueño incorrectos |
-| 404 | `BOTICA_NO_ENCONTRADA` | El código de botica no existe |
-| 403 | `CUENTA_SUSPENDIDA` | La cuenta está suspendida (solo lectura): se rechaza toda escritura, salvo ingreso y salida |
-| 401 | `NO_AUTORIZADO` | Token vencido o inválido |
-| 403 | `SIN_PERMISO` | Una cuenta de local intenta operar en otro local |
-| 400 | `CAJA_CERRADA` | Venta con la caja del local cerrada |
-| 400 | `RECETA_REQUERIDA` | Producto con receta sin número, médico o CMP |
-| 400 | `DOCUMENTO_INVALIDO` | DNI o RUC no válido para el comprobante |
-| 400 | `PAGO_INSUFICIENTE` | Efectivo recibido menor al total |
-| 409 | `STOCK_INSUFICIENTE` | No alcanzan los lotes vigentes del local |
-| 409 | `CLAVE_REPETIDA` | La `clientSaleId` ya se usó con una venta de otros datos |
-| 5xx | `ERROR_INTERNO` | Falla pasajera del servidor; en `POST /sales/sync` va dentro de `results[].error` y el front reintenta |
-| 404 | `PRODUCTO_NO_EXISTE` | Producto eliminado o inexistente |
-| 404 | `LOTE_NO_EXISTE` | Lote inexistente o de otro local |
-| 400 | `DATOS_INVALIDOS` | Falta un dato o está fuera de rango (el `message` dice cuál) |
-| 409 | `CODIGO_DUPLICADO` | El código de barras ya lo usa otro producto |
-| 409 | `DOCUMENTO_DUPLICADO` | La factura o guía de ese proveedor ya se ingresó |
-| 409 | `LOTE_CONFLICTO` | El lote ya existe en el local con otra fecha de vencimiento |
-| 400 | `FECHA_VENCIDA` | Se intenta ingresar un lote vencido o que vence hoy |
-| 404 | `PROVEEDOR_NO_EXISTE` | Proveedor inexistente o inactivo |
-| 409 | `RUC_DUPLICADO` | Ya hay un proveedor con ese RUC |
-| 404 | `TRASLADO_NO_EXISTE` | Traslado inexistente |
-| 409 | `MARCA_FUERA_DE_ORDEN` | La marca no corresponde (p. ej. salida sin entrada) |
-| 404 | `TRABAJADOR_NO_EXISTE` | Trabajador inexistente |
-| 404 | `CLIENTE_NO_EXISTE` | Cliente inexistente |
-| 403 | `SIN_CONSENTIMIENTO` | Se intenta registrar un aviso a un cliente que no aceptó recibirlos |
-| 409 | `CAJA_ABIERTA` | Se intenta abrir una caja que ya está abierta |
-| 400 | `CAJA_SIN_EFECTIVO` | El egreso o retiro supera el efectivo que debe haber |
-| 400 | `DIFERENCIA_SIN_MOTIVO` | Cierre con diferencia de S/ 1 o más sin explicar |
-| 409 | `ESTADO_INVALIDO` | La acción no corresponde al estado del traslado (p. ej. recibir un pedido sin despachar) o del comprobante (p. ej. reenviar uno ya aceptado) |
-| 404 | `COMPROBANTE_NO_EXISTE` | Comprobante o nota de crédito inexistente |
-| 409 | `PLAZO_VENCIDO` | Anulación de un comprobante emitido hace más de 7 días |
+| HTTP | `code` | Cuándo | Qué hace el front |
+| --- | --- | --- | --- |
+| 400 | `DATOS_INVALIDOS` | Falta un dato o está fuera de rango, formato incorrecto, rango de fechas de más de un año, filtro desconocido, `X-Botica` ausente o mal escrito (el `message` dice cuál) | Muestra `message` |
+| 400 | `VENTA_VACIA` | `POST /sales` sin productos | Muestra `message` |
+| 400 | `CAJA_CERRADA` | Venta, movimiento o cierre con la caja del local cerrada | Muestra `message`; una venta sin conexión que llega así queda como rechazo definitivo |
+| 400 | `CAJA_SIN_EFECTIVO` | El egreso o retiro supera el efectivo que debe haber | Muestra `message` |
+| 400 | `DIFERENCIA_SIN_MOTIVO` | Cierre de caja con diferencia de S/ 1 o más sin explicar | Muestra `message` |
+| 400 | `RECETA_REQUERIDA` | Producto con receta sin número, médico o CMP | Muestra `message` |
+| 400 | `DOCUMENTO_INVALIDO` | DNI o RUC no válido para el comprobante | Muestra `message` |
+| 400 | `PAGO_INSUFICIENTE` | Efectivo recibido menor al total | Muestra `message` |
+| 400 | `FECHA_VENCIDA` | Se intenta ingresar un lote vencido o que vence hoy | Muestra `message` |
+| 400 | `LOCAL_ORIGEN_INVALIDO` | `copyMinStockFrom` apunta a un local que no existe o está desactivado | Muestra `message` |
+| 401 | `NO_AUTORIZADO` | Token vencido o inválido | Cierra la sesión y pide ingresar de nuevo; las ventas en cola esperan, no se pierden |
+| 401 | `PIN_INVALIDO` | Usuario o PIN incorrecto, o bloqueo por demasiados intentos (trae `details.retryAfterSeconds`) | **No** cierra la sesión; muestra `message` y limpia el PIN |
+| 401 | `CREDENCIALES_INVALIDAS` | Correo o contraseña incorrectos, o bloqueo por demasiados intentos (dueño y consola) | **No** cierra la sesión; muestra "Correo o contraseña incorrectos." |
+| 403 | `CUENTA_SUSPENDIDA` | Cuenta suspendida (solo lectura): se rechaza toda escritura, salvo ingreso y salida | Avisa que la cuenta está en solo lectura; las ventas en cola esperan |
+| 403 | `SIN_PERMISO` | Una cuenta de local opera en otro local, el rol no puede hacer la acción o el módulo no está en el plan de la botica | Muestra `message` |
+| 403 | `SIN_CONSENTIMIENTO` | Se intenta registrar un aviso a un cliente que no aceptó recibirlos | Muestra `message` |
+| 404 | `BOTICA_NO_ENCONTRADA` | El código de botica no existe | En el paso del código muestra "No encontramos una botica con ese código" |
+| 404 | `PRODUCTO_NO_EXISTE` | Producto eliminado, inexistente o de otra botica | Muestra `message`; en una venta sin conexión es rechazo definitivo |
+| 404 | `LOTE_NO_EXISTE` | Lote inexistente o de otro local | Muestra `message` |
+| 404 | `LOCAL_NO_EXISTE` | Local inexistente | Muestra `message` |
+| 404 | `PROVEEDOR_NO_EXISTE` | Proveedor inexistente o inactivo | Muestra `message` |
+| 404 | `TRASLADO_NO_EXISTE` | Traslado inexistente | Muestra `message` |
+| 404 | `TRABAJADOR_NO_EXISTE` | Trabajador inexistente | Muestra `message` |
+| 404 | `CLIENTE_NO_EXISTE` | Cliente inexistente | Muestra `message` |
+| 404 | `COMPROBANTE_NO_EXISTE` | Comprobante o nota de crédito inexistente | Muestra `message` |
+| 404 | `CUENTA_NO_EXISTE` | Cuenta de local inexistente | Muestra `message` |
+| 409 | `STOCK_INSUFICIENTE` | No alcanzan los lotes vigentes del local (o el lote tiene menos unidades de las que salen) | Muestra `message`; una venta sin conexión queda a la vista como rechazo definitivo |
+| 409 | `CLAVE_REPETIDA` | La `clientSaleId` ya se usó con una venta de otros datos | Rechazo definitivo en la cola de ventas |
+| 409 | `CODIGO_DUPLICADO` | El código de barras ya lo usa otro producto | Muestra `message` |
+| 409 | `DOCUMENTO_DUPLICADO` | La factura o guía de ese proveedor ya se ingresó, o ya hay un cliente con ese DNI o RUC | Muestra `message` |
+| 409 | `RUC_DUPLICADO` | Ya hay un proveedor con ese RUC | Muestra `message` |
+| 409 | `LOTE_CONFLICTO` | El lote ya existe en el local con otra fecha de vencimiento (o se estaba ingresando al mismo tiempo) | Muestra `message` |
+| 409 | `MARCA_FUERA_DE_ORDEN` | La marca no corresponde (p. ej. salida sin entrada) | Muestra `message` |
+| 409 | `CAJA_ABIERTA` | Se intenta abrir una caja que ya está abierta | Muestra `message` |
+| 409 | `ESTADO_INVALIDO` | La acción no corresponde al estado del traslado, del comprobante (p. ej. reenviar uno ya aceptado) o de la cuenta de una botica en la consola | Muestra `message` |
+| 409 | `PLAZO_VENCIDO` | Anulación de un comprobante aceptado emitido hace más de 7 días | Muestra `message` (la salida es una nota de crédito) |
+| 409 | `LOCAL_INACTIVO` | Se opera (vende, ingresa, traslada, abre caja, emite) en un local desactivado | Muestra `message` |
+| 409 | `LOCAL_NO_SE_PUEDE_CERRAR` | Desactivar un local con stock, caja abierta o traslados pendientes, o que es el único activo (el `message` lista los motivos) | Muestra `message` |
+| 409 | `LIMITE_DEL_PLAN` | Reactivar o abrir un local por encima de `plan.maxBranches`, o bajar de plan con más locales activos que los permitidos | Muestra `message` |
+| 409 | `CUENTA_PROTEGIDA` | Desactivar tu propia cuenta, quitarte el rol `admin` o dejar la botica sin un administrador activo | Muestra `message` |
+| 409 | `CODIGO_EN_USO` | `POST /public/signup`: el código de botica ya existe | Error en el campo del código |
+| 409 | `CORREO_EN_USO` | `POST /public/signup`: el correo ya es dueño de otra botica | Error en el campo del correo |
+| 429 | `DEMASIADAS_SOLICITUDES` | Límite de peticiones por conexión (trae `Retry-After` y `details.retryAfterSeconds`) | No cierra la sesión; muestra `message`. En la cola de ventas es reintentable |
+| 5xx | `ERROR_INTERNO` | Falla inesperada del servidor; en `POST /sales/sync` va dentro de `results[].error` | Reintenta sola con espera creciente (cola de ventas) |
+| 503 | `SERVICIO_NO_DISPONIBLE` | `GET /health/ready`: el servicio o la base de datos aún no responden | Reintentable |
+| 503 | `PROVEEDOR_NO_DISPONIBLE` | El proveedor de facturación no responde (hoy, al comunicar una baja a SUNAT). No se cambia nada: el comprobante queda como estaba | Muestra `message`; se puede reintentar más tarde |
+
+**Códigos que solo existen en el front** (el backend no los manda; llevan `status` 0): `SIN_CONEXION` (no se llegó al servidor o se agotó el tiempo) y `RESPUESTA_INCOMPLETA` (el lote de `POST /sales/sync` no confirmó una venta; se reintenta). Si el cuerpo del error no trae `code`, el front usa `HTTP_<status>`. El backend también lo manda cuando una excepción no pasó por `ApiError` (`HTTP_404` con "No se encontró lo que buscas.", `HTTP_405`, etc.), y un 5xx desconocido sale como `ERROR_INTERNO`.
+
+**Reglas generales del front:** un 401 cierra la sesión salvo que el `code` sea `PIN_INVALIDO` o `CREDENCIALES_INVALIDAS`, así que el backend debe mandar siempre ese `code`. Las consultas no se reintentan en un 4xx; con 5xx o sin conexión se reintentan 2 veces. Cualquier código nuevo se muestra con su `message`, que debe estar en español.
+
+**En la tabla pero que hoy nadie manda:** `SERIE_NO_AUTORIZADA` (`409`, `PUT /settings/branches/:id`, ver "Ajustes") sigue en el contrato para cuando el proveedor de facturación valide series, pero ni el backend ni el mock lo emiten todavía, y el front no lo trata aparte (mostraría el `message`). Tampoco se emite `TIEMPO_AGOTADO`, que la cola de ventas reconoce como reintentable: hoy un tiempo agotado llega como `SIN_CONEXION`.
+
+#### Diferencias conocidas entre el mock y el backend
+
+Mismo caso, distinto estado o código. El contrato es la tabla de arriba (lo que manda el backend); falta alinear el mock.
+
+| Caso | Mock | Backend | Recomendación |
+| --- | --- | --- | --- |
+| `POST /sales` con un producto que no existe | `400 PRODUCTO_NO_EXISTE` | `404 PRODUCTO_NO_EXISTE` | Dejar `404`; subir el mock a 404 |
+| Local desconocido en caja, ventas, ingresos y personal (`assertOpen` del mock) | `400 DATOS_INVALIDOS` "El local no existe." | `404 LOCAL_NO_EXISTE` | Dejar `404 LOCAL_NO_EXISTE` (el mock ya lo usa en Ajustes) |
+| Cliente con DNI o RUC repetido (`POST` y `PUT /customers`) | `400 DATOS_INVALIDOS` | `409 DOCUMENTO_DUPLICADO` | Dejar `409`, igual que el ingreso de compras |
+| `POST /lots/:id/write-off` con unidades de más y nota corta a la vez | Revisa primero el stock (`409`) y luego la nota (`400`) | Revisa primero los datos (`400`) y luego el stock (`409`) | Orden del backend: datos, luego stock |
+| Bloqueo por intentos fallidos de PIN o contraseña | No bloquea | `401` con el mismo `code` y `details.retryAfterSeconds` | Sin cambio en el front; el mock no necesita simularlo |
+| Límite de peticiones, proveedor de facturación caído, `GET /health/ready` y correo repetido en el registro | No los emite | `429`, `503` y `409 CORREO_EN_USO` | Solo el backend los produce |
 
 ## Roles y locales
 
