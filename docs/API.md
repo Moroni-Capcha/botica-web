@@ -96,14 +96,10 @@ Cualquier respuesta 4xx o 5xx trae este cuerpo. El front muestra `message` tal c
 
 #### Diferencias conocidas entre el mock y el backend
 
-Mismo caso, distinto estado o código. El contrato es la tabla de arriba (lo que manda el backend); falta alinear el mock.
+El mock ya responde igual que el backend en los códigos y estados de la tabla de arriba. Quedan solo dos diferencias, y las dos son del backend: el mock no las simula.
 
 | Caso | Mock | Backend | Recomendación |
 | --- | --- | --- | --- |
-| `POST /sales` con un producto que no existe | `400 PRODUCTO_NO_EXISTE` | `404 PRODUCTO_NO_EXISTE` | Dejar `404`; subir el mock a 404 |
-| Local desconocido en caja, ventas, ingresos y personal (`assertOpen` del mock) | `400 DATOS_INVALIDOS` "El local no existe." | `404 LOCAL_NO_EXISTE` | Dejar `404 LOCAL_NO_EXISTE` (el mock ya lo usa en Ajustes) |
-| Cliente con DNI o RUC repetido (`POST` y `PUT /customers`) | `400 DATOS_INVALIDOS` | `409 DOCUMENTO_DUPLICADO` | Dejar `409`, igual que el ingreso de compras |
-| `POST /lots/:id/write-off` con unidades de más y nota corta a la vez | Revisa primero el stock (`409`) y luego la nota (`400`) | Revisa primero los datos (`400`) y luego el stock (`409`) | Orden del backend: datos, luego stock |
 | Bloqueo por intentos fallidos de PIN o contraseña | No bloquea | `401` con el mismo `code` y `details.retryAfterSeconds` | Sin cambio en el front; el mock no necesita simularlo |
 | Límite de peticiones, proveedor de facturación caído, `GET /health/ready` y correo repetido en el registro | No los emite | `429`, `503` y `409 CORREO_EN_USO` | Solo el backend los produce |
 

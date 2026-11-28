@@ -724,18 +724,31 @@ function checkSupplier(u: StaffRecord, input: SupplierInput, list: Supplier[], s
   return s;
 }
 
-/** El local existe y está activo (para todo lo que mueve stock, caja o personal). */
-function assertOpen(d: MockDb, branchId: string) {
-  const b = d.branches.find((x) => x.id === branchId) ?? fail("DATOS_INVALIDOS", "El local no existe.");
+/**
+ * El local existe y está activo (para todo lo que mueve stock, caja o personal).
+ * Local desconocido: `404 LOCAL_NO_EXISTE`, salvo en el reloj de asistencia y en los traslados, donde el backend
+ * responde `400 DATOS_INVALIDOS` (`legacy400`).
+ */
+function assertOpen(d: MockDb, branchId: string, legacy400 = false) {
+  const b = d.branches.find((x) => x.id === branchId) ?? (legacy400 ? fail("DATOS_INVALIDOS", "El local no existe.") : fail("LOCAL_NO_EXISTE", "El local no existe.", 404));
   if (!b.active) fail("LOCAL_INACTIVO", `El local ${b.name} está desactivado.`, 409);
   return b;
+}
+/** Datos del cliente: un error de formato es 400; un DNI o RUC repetido es `409 DOCUMENTO_DUPLICADO` (el formato se revisa primero). */
+function failCustomer(data: CustomerInput, others: Customer[], selfId?: number) {
+  const errors = validateCustomer(data, others, selfId);
+  const dup = (field: "dni" | "ruc") => errors[field]?.startsWith("Ya hay un cliente");
+  const formatError = Object.entries(errors).find(([k, v]) => v && !((k === "dni" || k === "ruc") && dup(k)))?.[1];
+  if (formatError) fail("DATOS_INVALIDOS", formatError);
+  const duplicate = dup("dni") ? errors.dni : dup("ruc") ? errors.ruc : undefined;
+  if (duplicate) fail("DOCUMENTO_DUPLICADO", duplicate, 409);
 }
 const activeBranches = (d: MockDb) => d.branches.filter((b) => b.active);
 
 function checkRoute(d: MockDb, from: string, to: string) {
   if (from === to) fail("DATOS_INVALIDOS", "El origen y el destino deben ser locales distintos.");
-  assertOpen(d, from);
-  assertOpen(d, to);
+  assertOpen(d, from, true);
+  assertOpen(d, to, true);
 }
 
 function newTransfer(d: MockDb, u: StaffRecord, from: string, to: string, note: string, now: number): Transfer {
@@ -1193,7 +1206,7 @@ export function createMockClient(): ApiClient {
     async listKioskWorkers(branchId) {
       await wait(100);
       const d = get();
-      assertOpen(d, branchId);
+      assertOpen(d, branchId, true);
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       return d.workers
@@ -1655,6 +1668,7 @@ export function createMockClient(): ApiClient {
       const a = parseDay(from);
       const b = parseDay(to) + DAY;
       if (!(a < b) || b - a > 370 * DAY) fail("DATOS_INVALIDOS", "Rango de fechas no válido (máximo un año).");
+      if (branchId && !get().branches.some((b) => b.id === branchId)) fail("LOCAL_NO_EXISTE", "El local no existe.", 404);
       return get().marks.filter((m) => (!branchId || m.branchId === branchId) && new Date(m.at).getTime() >= a && new Date(m.at).getTime() < b);
     },
     async addManualMark(input) {
@@ -1713,9 +1727,10 @@ export function createMockClient(): ApiClient {
       const d = get();
       const lot = d.lots.find((l) => l.id === lotId) ?? fail("LOTE_NO_EXISTE", "El lote no existe.", 404);
       assertBranch(u, lot.branchId);
+      /* Primero los datos (400), después el stock (409), como el backend. */
       if (!Number.isInteger(input.units) || input.units < 1) fail("DATOS_INVALIDOS", "Indica cuántas unidades salen del lote.");
-      if (input.units > lot.qty) fail("STOCK_INSUFICIENTE", `El lote ${lot.code} solo tiene ${lot.qty} unidades.`, 409);
       if (input.note.trim().length < 3) fail("DATOS_INVALIDOS", "Escribe el motivo de la salida.");
+      if (input.units > lot.qty) fail("STOCK_INSUFICIENTE", `El lote ${lot.code} solo tiene ${lot.qty} unidades.`, 409);
       lot.qty -= input.units;
       d.moves.push({ id: d.moves.length + 1, at: new Date().toISOString(), branchId: lot.branchId, productId: lot.productId, lotId: lot.id, lotCode: lot.code, type: input.type, delta: -input.units, note: input.note.trim(), userName: u.name });
       commit();
@@ -1735,8 +1750,7 @@ export function createMockClient(): ApiClient {
       if (!input.name || input.name.trim().length < 3) fail("DATOS_INVALIDOS", "Escribe el nombre completo del cliente.");
       const d = get();
       const data: CustomerInput = { name: input.name.trim(), dni: input.dni ?? "", ruc: input.ruc ?? "", phone: input.phone ?? "", treatments: [], contactConsent: input.contactConsent ?? false, notes: "" };
-      const first = Object.values(validateCustomer(data, d.customers))[0];
-      if (first) fail("DATOS_INVALIDOS", first);
+      failCustomer(data, d.customers);
       const c: Customer = { id: Math.max(0, ...d.customers.map((x) => x.id)) + 1, ...data, points: 0, createdAt: new Date().toISOString() };
       d.customers.push(c);
       commit();
@@ -1759,8 +1773,7 @@ export function createMockClient(): ApiClient {
       const i = d.customers.findIndex((c) => c.id === id);
       if (i < 0) fail("CLIENTE_NO_EXISTE", "El cliente no existe.", 404);
       const data: CustomerInput = { ...input, name: input.name.trim(), notes: input.notes.trim() };
-      const first = Object.values(validateCustomer(data, d.customers, id))[0];
-      if (first) fail("DATOS_INVALIDOS", first);
+      failCustomer(data, d.customers, id);
       if (data.treatments.some((t) => !d.products.some((p) => p.id === t.productId))) fail("PRODUCTO_NO_EXISTE", "Uno de los medicamentos ya no existe.", 404);
       const c: Customer = { ...d.customers[i]!, ...data };
       d.customers[i] = c;
@@ -1799,6 +1812,7 @@ export function createMockClient(): ApiClient {
     async getCashSession(branchId) {
       await wait(100);
       assertBranch(currentUser(), branchId);
+      if (!get().branches.some((b) => b.id === branchId)) fail("LOCAL_NO_EXISTE", "El local no existe.", 404);
       return get().cash[branchId] ?? closedSession(branchId);
     },
     async openCash(branchId, amount) {
@@ -1890,13 +1904,14 @@ export function createMockClient(): ApiClient {
         soldAtMs = Date.parse(req.soldAt);
         if (!Number.isFinite(soldAtMs) || soldAtMs > Date.now() + 5 * 60_000) fail("DATOS_INVALIDOS", "La hora de la venta (soldAt) no es válida.", 400);
       }
+      assertOpen(d, req.branchId);
       if (!d.cash[req.branchId]?.open) fail("CAJA_CERRADA", "La caja de este local está cerrada. Ábrela para poder cobrar.");
       if (!req.items.length) fail("VENTA_VACIA", "Agrega al menos un producto.");
       const now = Date.now();
       const branchLots = d.lots.filter((l) => l.branchId === req.branchId);
       const taken = new Map<number, number>();
       const items = req.items.map((it) => {
-        const p = d.products.find((x) => x.id === it.productId) ?? fail("PRODUCTO_NO_EXISTE", "Uno de los productos ya no existe.");
+        const p = d.products.find((x) => x.id === it.productId) ?? fail("PRODUCTO_NO_EXISTE", "Uno de los productos ya no existe.", 404);
         const pres = findPresentation(p, it.presentation);
         const units = it.qty * pres.units;
         const { alloc, missing } = allocateFefo(branchLots, p.id, units, now, taken);
