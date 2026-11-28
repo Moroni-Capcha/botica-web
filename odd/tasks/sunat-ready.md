@@ -25,7 +25,8 @@ Leave everything on our side ready so that connecting the real invoicing provide
 ## Progress
 - Front branch `docs/api-error-codes` (commit `df966d2`, not pushed); backend branch `feat/billing-retry-worker` (commit `ee908e4`, not pushed). Both from `master`.
 - Not verified: the real timer (tests call `runOnce()` and fake timers), a pending document in a second tenant (isolation rests on per-document `boticaId`), `prisma migrate diff` for drift (partial indexes live only in the SQL).
-- Open: the mock still differs from the backend in 4 statuses (see the table in `docs/API.md`); dev default of the retry worker is ON (harmless with the fake provider); policy for provider errors other than `PROVEEDOR_NO_DISPONIBLE` when the real provider arrives.
+- Mock aligned with the backend on the 4 statuses (unknown product 404, unknown branch 404 LOCAL_NO_EXISTE, duplicate DNI/RUC 409 DOCUMENTO_DUPLICADO, write-off validates body before stock); kiosk and transfers keep 400 as in the backend. Tests in `src/lib/api/mock/statuses.test.ts`; branch `fix/mock-align-backend-statuses`.
+- Open: dev default of the retry worker is ON (harmless with the fake provider); policy for provider errors other than `PROVEEDOR_NO_DISPONIBLE` when the real provider arrives.
 
 ## Next step
-User decides: push both branches and open PRs; optionally align the mock with the backend (4 cases).
+User decides: push both branches and open PRs; review the mock alignment branch.
