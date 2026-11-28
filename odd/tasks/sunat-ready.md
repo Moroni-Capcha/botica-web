@@ -20,10 +20,12 @@ Leave everything on our side ready so that connecting the real invoicing provide
 
 ## Tasks
 - [x] T1 Error-code table in `docs/API.md` (front repo, docs only). Route: delegated writer. Evidence: 46 codes with status, cause and front behavior; 4 mock/backend status differences listed (plus 2 backend-only rows); mock not aligned yet (follow-up); BACKEND.md section 10 item 2 resolved; typecheck and tests green.
-- [ ] T2 Backend retry worker for `pendiente` vouchers and credit notes (`digi-hme-api`). Route: delegated writer.
+- [x] T2 Backend retry worker for `pendiente` vouchers and credit notes (`digi-hme-api`). Route: delegated writer. Evidence: backend commit `ee908e4` on `feat/billing-retry-worker` (not pushed), migration `20261128130000_billing_retry` (`lastAttemptAt` + 2 partial indexes); parent re-ran typecheck, build, 410 unit and 530 e2e green.
 
 ## Progress
-- Front branch `docs/api-error-codes` from `master`; backend branch `feat/billing-retry-worker` from its `master`.
+- Front branch `docs/api-error-codes` (commit `df966d2`, not pushed); backend branch `feat/billing-retry-worker` (commit `ee908e4`, not pushed). Both from `master`.
+- Not verified: the real timer (tests call `runOnce()` and fake timers), a pending document in a second tenant (isolation rests on per-document `boticaId`), `prisma migrate diff` for drift (partial indexes live only in the SQL).
+- Open: the mock still differs from the backend in 4 statuses (see the table in `docs/API.md`); dev default of the retry worker is ON (harmless with the fake provider); policy for provider errors other than `PROVEEDOR_NO_DISPONIBLE` when the real provider arrives.
 
 ## Next step
-Delegate T1 and T2 (separate repos, in parallel), then verify and report.
+User decides: push both branches and open PRs; optionally align the mock with the backend (4 cases).
