@@ -359,7 +359,7 @@ export function PosScreen() {
           <div className="flex gap-2">
             <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
-              <Input ref={searchRef} autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onSearchKey} placeholder="Buscar: paracetamol, Apronax, Genfar o código de barras…" className="pl-9 pr-12" aria-label="Buscar producto" aria-keyshortcuts="F2" />
+              <Input ref={searchRef} autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onSearchKey} placeholder="Buscar producto…" className="pl-9 pr-9 sm:pr-12" aria-label="Buscar producto" aria-keyshortcuts="F2" />
               {!q && (
                 <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded-md border border-line bg-sunken px-1.5 text-micro font-semibold text-muted sm:pointer-fine:inline-block" aria-hidden>
                   F2
@@ -372,7 +372,7 @@ export function PosScreen() {
               )}
             </div>
             <Select value={lab} onChange={(e) => setLab(e.target.value)} className="w-36 shrink-0 sm:w-48" aria-label="Laboratorio o marca">
-              <option value="Todos">Todos los laboratorios</option>
+              <option value="Todos">Laboratorio</option>
               {labs.map((l) => (
                 <option key={l}>{l}</option>
               ))}

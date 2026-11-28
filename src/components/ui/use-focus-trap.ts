@@ -37,7 +37,11 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, onClose: () => 
     const token = {};
     stack.push(token);
     const prev = document.activeElement as HTMLElement | null;
-    (node.querySelector<HTMLElement>("[data-autofocus]") ?? node.querySelector<HTMLElement>(INITIAL) ?? node).focus();
+    const marked = node.querySelector<HTMLElement>("[data-autofocus]");
+    let initial = marked ?? node.querySelector<HTMLElement>(INITIAL) ?? node;
+    // En pantallas táctiles, enfocar un campo de texto abre el teclado y tapa el diálogo: ahí el foco inicial nunca va a un campo de texto, ni con `data-autofocus`.
+    if (window.matchMedia("(pointer: coarse)").matches && initial.matches("input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]), textarea")) initial = node;
+    initial.focus();
     const unlock = lockScroll();
 
     const onKey = (e: KeyboardEvent) => {
