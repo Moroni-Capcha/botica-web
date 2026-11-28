@@ -17,9 +17,12 @@ export function OwnerForm({ onSession }: { onSession: (s: Session) => void }) {
   const [busy, setBusy] = useState(false);
   const errorId = useId();
 
-  const submit = async (e: FormEvent) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const mail = normalizeEmail(email);
+    // Se lee del formulario y no del estado: el autocompletado del navegador llena los campos sin avisar a React.
+    const data = new FormData(e.currentTarget);
+    const mail = normalizeEmail(String(data.get("username") ?? email));
+    const password = String(data.get("password") ?? "");
     if (!isValidEmail(mail)) return setError("Escribe un correo válido.");
     const pwd = passwordError(password);
     if (pwd) return setError(pwd);
@@ -74,7 +77,7 @@ export function OwnerForm({ onSession }: { onSession: (s: Session) => void }) {
           {error}
         </p>
       )}
-      <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy} disabled={!email.trim() || !password}>
+      <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy}>
         Ingresar
       </Button>
     </form>
