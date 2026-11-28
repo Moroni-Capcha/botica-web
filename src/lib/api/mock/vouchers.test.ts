@@ -57,12 +57,22 @@ describe("mock: comprobantes SUNAT", () => {
     expect((await rejects(api.resendVoucher(sale.id))).code).toBe("ESTADO_INVALIDO");
   });
 
+  it("hash y qr solo existen cuando SUNAT aceptó el comprobante", async () => {
+    const list = await run(api.listVouchers(range()));
+    const accepted = list.find((v) => v.status === "aceptado")!;
+    expect(accepted.hash).toMatch(/^[A-Za-z0-9+/]{27}=$/);
+    expect(accepted.qr).toMatch(new RegExp(`^20609876543\|0[13]\|${accepted.number.replace("-", "\|")}\|`));
+    for (const v of list.filter((x) => x.status === "pendiente" || x.status === "rechazado")) expect(v).toMatchObject({ hash: null, qr: null });
+  });
+
   it("reenvía lo pendiente o rechazado y suma un envío", async () => {
     const list = await run(api.listVouchers(range()));
     const open = list.filter((v) => v.status === "pendiente" || v.status === "rechazado");
     for (const v of open) {
       const after = await run(api.resendVoucher(v.id));
       expect(after).toMatchObject({ status: "aceptado", attempts: v.attempts + 1 });
+      expect(after.hash).not.toBeNull();
+      expect(after.qr).toContain(v.number.replace("-", "|"));
     }
   });
 

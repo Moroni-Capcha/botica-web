@@ -9,6 +9,19 @@ describe("auditoría · etiquetas", () => {
     expect(actionLabel("precio_cambiado")).toBe("Cambió un precio");
   });
 
+  it("el personal y la asistencia tienen su grupo, acciones y entidades en español", () => {
+    const group = ACTION_GROUPS.find((g) => g.label === "Personal y asistencia");
+    expect(group?.actions.map((a) => a.id)).toEqual(["marca_manual", "trabajador_creado", "trabajador_editado"]);
+    expect(actionLabel("marca_manual")).toBe("Registró una marca manual");
+    expect(actionLabel("trabajador_creado")).toBe("Dio de alta a un trabajador");
+    expect(actionLabel("trabajador_editado")).toBe("Cambió los datos de un trabajador");
+    expect(entityLabelOf("asistencia")).toBe("Asistencia");
+    expect(entityLabelOf("trabajador")).toBe("Trabajador");
+    expect(fieldLabel("at")).toBe("Hora de la marca");
+    expect(fieldLabel("reason")).toBe("Motivo");
+    expect(fieldLabel("start")).toBe("Hora de entrada");
+  });
+
   it("un código desconocido se muestra tal cual, también si coincide con una propiedad de objeto", () => {
     expect(actionLabel("accion_nueva")).toBe("accion_nueva");
     expect(actionLabel("constructor")).toBe("constructor");
@@ -36,6 +49,19 @@ describe("auditoría · valores y resumen", () => {
     expect(formatValue("branchId", "sucursal")).toBe("sucursal");
     expect(formatValue("branchId", "sucursal", { branchName: () => "Sucursal Norte" })).toBe("Sucursal Norte");
     expect(formatValue("units", 1500)).toBe((1500).toLocaleString("es-PE"));
+  });
+
+  it("traduce la marca manual y el horario de un trabajador", () => {
+    expect(formatValue("type", "ref_ini")).toBe("Inicio de refrigerio");
+    expect(formatValue("type", "salida")).toBe("Salida");
+    expect(formatValue("days", "1,2,3,4,5")).toBe("lun, mar, mié, jue, vie");
+    expect(formatValue("days", "0,6")).toBe("dom, sáb");
+    expect(formatValue("days", 7)).toBe("7"); // días de prórroga de una prueba: es un número
+    expect(formatValue("at", "2026-10-26T12:00:00Z")).toMatch(/2026/);
+    expect(formatValue("at", "no es fecha")).toBe("no es fecha");
+    expect(formatValue("branch", "sucursal", { branchName: () => "Sucursal Norte" })).toBe("Sucursal Norte");
+    const summary = changeSummary({ start: "08:00", days: "1,2,3" }, { start: "09:00", days: "1,2,3", pinChanged: true });
+    expect(summary).toBe("Hora de entrada: 08:00 → 09:00 · PIN cambiado: Sí");
   });
 
   it("resume un cambio de antes a después y omite lo que no cambió", () => {

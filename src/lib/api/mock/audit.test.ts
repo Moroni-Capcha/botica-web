@@ -179,6 +179,48 @@ describe("mock: auditoría", () => {
     expect(rules.after).toEqual({ "expiry.red": cfg.expiry.red + 5 });
   });
 
+  describe("personal y asistencia", () => {
+    const schedule = { start: "08:00", end: "16:00", days: [1, 2, 3, 4, 5] };
+    const input = (extra: Record<string, unknown> = {}) => ({ name: "Rosa Quispe Auditoría", role: "Técnica en farmacia", branchId: "principal", schedule, active: true, pin: "4872", ...extra });
+
+    it("dar de alta y editar un trabajador deja el antes y el después, sin PIN", async () => {
+      asAdmin();
+      const w = await run(api.createWorker(input() as never));
+      const created = (await audit({ action: "trabajador_creado" })).items.find((e) => e.entityId === w.id)!;
+      expect(created).toMatchObject({ entity: "trabajador", entityLabel: "Rosa Quispe Auditoría", branchId: "principal" });
+      expect(created.after).toEqual({ name: "Rosa Quispe Auditoría", role: "Técnica en farmacia", branch: "principal", start: "08:00", end: "16:00", days: "1,2,3,4,5", active: true });
+      expect(JSON.stringify(created)).not.toContain("4872");
+
+      await run(api.updateWorker(w.id, input({ pin: "9051", schedule: { ...schedule, start: "09:00" }, active: false }) as never));
+      const edited = (await audit({ action: "trabajador_editado" })).items.find((e) => e.entityId === w.id)!;
+      expect(edited.before).toEqual({ start: "08:00", active: true, pinChanged: null });
+      expect(edited.after).toEqual({ start: "09:00", active: false, pinChanged: true });
+      expect(JSON.stringify(edited)).not.toContain("9051");
+    });
+
+    it("guardar al trabajador sin cambiar nada no deja registro", async () => {
+      asAdmin();
+      const w = await run(api.createWorker(input({ name: "Luis Poma Auditoría", pin: "1357" }) as never));
+      const before = (await audit({ action: "trabajador_editado" })).total;
+      await run(api.updateWorker(w.id, input({ name: "Luis Poma Auditoría", pin: "" }) as never));
+      expect((await audit({ action: "trabajador_editado" })).total).toBe(before);
+    });
+
+    it("una marca manual queda con el trabajador, el tipo, la hora y el motivo", async () => {
+      asAdmin();
+      const w = await run(api.createWorker(input({ name: "Eva Rojas Auditoría", pin: "2468" }) as never));
+      const at = new Date(Date.now() - 3_600_000).toISOString();
+      const mark = await run(api.addManualMark({ workerId: w.id, type: "entrada", at, note: "Se olvidó de marcar" }));
+      const e = (await audit({ action: "marca_manual" })).items.find((x) => x.entityId === String(mark.id))!;
+      expect(e).toMatchObject({ entity: "asistencia", entityLabel: "Eva Rojas Auditoría", branchId: "principal", after: { type: "entrada", at, reason: "Se olvidó de marcar" } });
+    });
+
+    it("el filtro por entidad encuentra los nuevos registros", async () => {
+      expect((await audit({ entity: "trabajador" })).items.length).toBeGreaterThan(0);
+      expect((await audit({ entity: "asistencia" })).items.every((e) => e.entity === "asistencia")).toBe(true);
+    });
+  });
+
   it("la caja queda registrada al abrir y cerrar", async () => {
     asAdmin();
     await run(api.closeCash("sucursal", { counted: 0, denominations: {}, note: "Cierre de prueba, diferencia explicada" }));

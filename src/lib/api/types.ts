@@ -808,6 +808,18 @@ export interface ElectronicState {
   sunat: SunatResponse | null;
   /** Veces que se envió a SUNAT (el envío original cuenta como 1). */
   attempts: number;
+  /**
+   * Hash del comprobante: DigestValue de la firma del XML, en base64 (28 caracteres si es SHA-1).
+   * Va impreso en el ticket. Es null mientras el proveedor no acepta el documento.
+   */
+  hash: string | null;
+  /**
+   * Texto que se dibuja en el código QR del ticket, formato SUNAT:
+   * `RUC|tipo|serie|numero|IGV|total|fecha|tipoDocCliente|docCliente|`
+   * (tipo 01 factura, 03 boleta, 07 nota de crédito; fecha YYYY-MM-DD en Lima; cliente 6 RUC, 1 DNI, `-` sin documento).
+   * Es null mientras el proveedor no acepta el documento.
+   */
+  qr: string | null;
 }
 
 export interface VoidInfo {
@@ -930,10 +942,11 @@ export type AuditAction =
   | "traslado_enviado" | "traslado_pedido" | "traslado_despachado" | "traslado_recibido" | "traslado_anulado"
   | "caja_abierta" | "caja_cerrada" | "movimiento_caja"
   | "cuenta_creada" | "cuenta_editada"
+  | "marca_manual" | "trabajador_creado" | "trabajador_editado"
   | "botica_editada" | "reglas_editadas" | "local_creado" | "local_editado" | "local_desactivado" | "local_activado"
   | "plan_cambiado" | "prueba_extendida" | "cuenta_suspendida" | "cuenta_reactivada";
 
-export type AuditEntity = "sesion" | "venta" | "comprobante" | "nota_credito" | "producto" | "lote" | "compra" | "traslado" | "caja" | "cuenta" | "local" | "botica" | "reglas" | "plan";
+export type AuditEntity = "sesion" | "venta" | "comprobante" | "nota_credito" | "producto" | "lote" | "compra" | "traslado" | "caja" | "cuenta" | "local" | "botica" | "reglas" | "plan" | "asistencia" | "trabajador";
 
 export type AuditValue = string | number | boolean | null;
 /** Resumen corto de un estado (antes o después). Nunca lleva DNI, nombres de clientes, PIN ni contraseñas. */

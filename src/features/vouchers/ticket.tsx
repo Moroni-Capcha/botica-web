@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Branch, CreditNote, Pharmacy, Product, Sale, VoidInfo, VoucherStatus } from "@/lib/api/types";
+import { QrCode } from "@/components/qr-code";
 import { amountInWords } from "@/lib/domain/amount-words";
 import { dateShort, timeShort } from "@/lib/format";
 
@@ -60,11 +61,30 @@ function SunatLine({ status, voided }: { status: VoucherStatus | undefined; void
   return null;
 }
 
-function Footer({ status, voided }: { status: VoucherStatus | undefined; voided?: VoidInfo | null }) {
+/** Lo que el proveedor devolvió al aceptar el documento: QR (SUNAT) y hash. Solo se imprime lo que llegó; nunca se inventa. */
+export function ElectronicProof({ qr, hash, number }: { qr?: string | null; hash?: string | null; number: string }) {
+  if (!qr && !hash) return null;
+  return (
+    <div className="mt-2 text-center">
+      {qr && <QrCode value={qr} label={`Código QR del comprobante ${number}`} className="ticket-qr" />}
+      {hash && <p className="ticket-fine mt-1 break-all">Hash: {hash}</p>}
+    </div>
+  );
+}
+
+interface ElectronicInfo {
+  status: VoucherStatus;
+  voided?: VoidInfo | null;
+  hash?: string | null;
+  qr?: string | null;
+}
+
+function Footer({ electronic, number }: { electronic: ElectronicInfo | undefined; number: string }) {
   return (
     <>
-      <SunatLine status={status} voided={voided} />
+      <SunatLine status={electronic?.status} voided={electronic?.voided} />
       <p className="ticket-fine mt-2 text-center">Representación impresa del comprobante electrónico. Puede consultarlo en sunat.gob.pe con su número.</p>
+      <ElectronicProof qr={electronic?.qr} hash={electronic?.hash} number={number} />
       <p className="mt-1 text-center">¡Gracias por su compra!</p>
     </>
   );
@@ -77,7 +97,7 @@ interface TicketBase {
 }
 
 /** Ticket de una venta (boleta o factura). `electronic` solo se pasa cuando ya se conoce el estado ante SUNAT. */
-export function SaleTicket({ sale, electronic, pharmacy, branch, products, provisional = false }: TicketBase & { sale: Sale; electronic?: { status: VoucherStatus; voided: VoidInfo | null }; provisional?: boolean }) {
+export function SaleTicket({ sale, electronic, pharmacy, branch, products, provisional = false }: TicketBase & { sale: Sale; electronic?: ElectronicInfo; provisional?: boolean }) {
   const factura = sale.document.type === "factura";
   return (
     <div className="ticket">
@@ -117,7 +137,7 @@ export function SaleTicket({ sale, electronic, pharmacy, branch, products, provi
           <p className="mt-1 text-center">¡Gracias por su compra!</p>
         </>
       ) : (
-        <Footer status={electronic?.status} voided={electronic?.voided} />
+        <Footer electronic={electronic} number={sale.number} />
       )}
     </div>
   );
@@ -150,7 +170,7 @@ export function CreditNoteTicket({ note, pharmacy, branch, products }: TicketBas
       <Row left="TOTAL ACREDITADO S/" right={money(note.total)} bold />
       <p className="ticket-fine">{amountInWords(note.total)}</p>
       <p className="mt-1">Emitida por: {note.userName}</p>
-      <Footer status={note.status} />
+      <Footer electronic={note} number={note.number} />
     </div>
   );
 }

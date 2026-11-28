@@ -293,6 +293,16 @@ body {
 .ticket-fine {
   font-size: 10px;
 }
+/* QR del comprobante: unos 32 mm, centrado, módulos con bordes nítidos (sin suavizado) y colores tal cual al imprimir. */
+.ticket-qr {
+  display: block;
+  width: 32mm;
+  height: 32mm;
+  margin: 0 auto;
+  image-rendering: pixelated;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
 .print-root {
   display: none;
 }
@@ -320,5 +330,11 @@ body {
   }
   .print-root .ticket * {
     color: #000 !important;
+  }
+  .print-root .ticket-qr {
+    width: 32mm;
+    height: 32mm;
+    shape-rendering: crispEdges;
+    break-inside: avoid;
   }
 }

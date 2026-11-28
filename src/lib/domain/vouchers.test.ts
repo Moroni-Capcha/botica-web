@@ -171,11 +171,11 @@ describe("devolución al stock por lote", () => {
 
 describe("lista de comprobantes", () => {
   const voucher = (id: string, number: string, type: Voucher["type"], status: Voucher["status"], issuedAt: string, customerName = ""): Voucher => ({
-    id, number, type, branchId: "principal", issuedAt, customerName, customerDocId: "", total: 10, taxBase: 8.47, igv: 1.53, status, sunat: null, attempts: 1, voided: null, creditedTotal: 0, creditNotes: [], sale: {} as Sale,
+    id, number, type, branchId: "principal", issuedAt, customerName, customerDocId: "", total: 10, taxBase: 8.47, igv: 1.53, status, sunat: null, attempts: 1, hash: null, qr: null, voided: null, creditedTotal: 0, creditNotes: [], sale: {} as Sale,
   });
   const credit = (id: string, number: string, voucherNumber: string, issuedAt: string): CreditNote => ({
     id, number, type: "boleta", branchId: "principal", issuedAt, userName: "Q.F.", voucherId: "x", voucherNumber, customerName: "Ñandú Pérez", customerDocId: "", reasonCode: "06", reasonLabel: "Devolución total",
-    note: "Devuelve", items: [], total: 10, taxBase: 8.47, igv: 1.53, returnedToStock: true, status: "pendiente", sunat: null, attempts: 1,
+    note: "Devuelve", items: [], total: 10, taxBase: 8.47, igv: 1.53, returnedToStock: true, status: "pendiente", sunat: null, attempts: 1, hash: null, qr: null,
   });
   const rows = toRows(
     [voucher("a", "B001-000001", "boleta", "aceptado", "2026-10-25T10:00:00-05:00", "Rosa Huamán"), voucher("b", "F001-000002", "factura", "rechazado", "2026-10-26T10:00:00-05:00", "Inversiones Sol")],

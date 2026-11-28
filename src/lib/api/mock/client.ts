@@ -31,11 +31,12 @@ import { findPlan, listPlanOffers, TRIAL_DAYS } from "@/lib/domain/plans";
 import { isSetupStep, normalizeDone, SETUP_STEPS } from "@/lib/domain/onboarding";
 import { accountErrors, accountGuard, branchErrors, branchSlug, deactivateBlockers, planUsage, hasErrors, normalizePharmacy, pharmacyErrors, rulesErrors } from "@/lib/domain/settings";
 import { netPayments, netPurchase, returnLines, returnsByMethod, type LotCost } from "@/lib/domain/returns";
+import { buildSunatQr, demoDigest } from "@/lib/domain/sunat-qr";
 import { acceptedResponse, allocateReturn, canResend, creditableLines, creditNoteNumber, creditedTotalOf, noteSeries, planCreditNote, voidBlocker, voidReasonError } from "@/lib/domain/vouchers";
 import { SEED_DAILY_UNITS, SEED_LOT_PLAN, SEED_PRODUCTS, SEED_SUC_MISSING } from "./seed-data";
 
 const KEY = "bh.mock.v1";
-const VERSION = 17; // subir cuando cambie la forma de los datos: se regeneran
+const VERSION = 18; // subir cuando cambie la forma de los datos: se regeneran
 const DAY = 86_400_000;
 
 /**
@@ -247,10 +248,10 @@ function seedVouchers(db: MockDb) {
   const mine = db.sales.filter((s) => s.branchId === "principal");
   const pending = mine[mine.length - 1];
   const rejected = mine[mine.length - 2];
-  if (pending) db.vouchers[pending.id] = { status: "pendiente", sunat: null, attempts: 1, voided: null };
+  if (pending) db.vouchers[pending.id] = { status: "pendiente", sunat: null, attempts: 1, hash: null, qr: null, voided: null };
   if (rejected)
     db.vouchers[rejected.id] = {
-      status: "rechazado", attempts: 1, voided: null,
+      status: "rechazado", attempts: 1, hash: null, qr: null, voided: null,
       sunat: { code: "1033", message: `El comprobante ${rejected.number} fue registrado previamente con otros datos`, at: rejected.createdAt },
     };
 }
@@ -754,7 +755,23 @@ function recordExit(d: MockDb, t: Transfer, userName: string, now: number) {
 
 /** Estado ante SUNAT de una venta. Las que nunca cambiaron figuran como aceptadas en el momento de emitirse. */
 function recordOf(d: MockDb, sale: Sale): VoucherRecord {
-  return d.vouchers[sale.id] ?? { status: "aceptado", sunat: acceptedResponse(sale.document.type, sale.number, Date.parse(sale.createdAt)), attempts: 1, voided: null };
+  return d.vouchers[sale.id] ?? { status: "aceptado", sunat: acceptedResponse(sale.document.type, sale.number, Date.parse(sale.createdAt)), attempts: 1, ...acceptedProof(d, sale), voided: null };
+}
+
+/** Hash y QR que devuelve el proveedor al aceptar una venta (en la simulación: de demostración). */
+function acceptedProof(d: MockDb, sale: Sale): { hash: string; qr: string } {
+  return {
+    hash: demoDigest(sale.number),
+    qr: buildSunatQr({ ruc: d.pharmacy.ruc, kind: sale.document.type, number: sale.number, igv: sale.igv, total: sale.total, issuedAt: sale.createdAt, customerDocId: sale.document.customerDocId }),
+  };
+}
+
+/** Lo mismo para una nota de crédito: lleva el tipo 07 y el documento del cliente del comprobante. */
+function acceptedNoteProof(d: MockDb, n: Pick<CreditNote, "number" | "igv" | "total" | "issuedAt" | "customerDocId">): { hash: string; qr: string } {
+  return {
+    hash: demoDigest(n.number),
+    qr: buildSunatQr({ ruc: d.pharmacy.ruc, kind: "nota_credito", number: n.number, igv: n.igv, total: n.total, issuedAt: n.issuedAt, customerDocId: n.customerDocId }),
+  };
 }
 
 function toVoucher(d: MockDb, sale: Sale): Voucher {
@@ -1977,7 +1994,7 @@ export function createMockClient(): ApiClient {
       if (rec.status === "anulado") fail("ESTADO_INVALIDO", "Este comprobante está anulado: no se envía a SUNAT.", 409);
       if (!canResend(rec.status)) fail("ESTADO_INVALIDO", "SUNAT ya aceptó este comprobante. No hace falta reenviarlo.", 409);
       /* En la simulación, SUNAT acepta el reenvío */
-      d.vouchers[sale.id] = { ...rec, status: "aceptado", sunat: acceptedResponse(sale.document.type, sale.number, Date.now()), attempts: rec.attempts + 1 };
+      d.vouchers[sale.id] = { ...rec, status: "aceptado", sunat: acceptedResponse(sale.document.type, sale.number, Date.now()), attempts: rec.attempts + 1, ...acceptedProof(d, sale) };
       commit();
       return toVoucher(d, sale);
     },
@@ -1989,7 +2006,7 @@ export function createMockClient(): ApiClient {
       const note = d.creditNotes[i] ?? fail("COMPROBANTE_NO_EXISTE", "La nota de crédito no existe.", 404);
       assertBranch(u, note.branchId);
       if (!canResend(note.status)) fail("ESTADO_INVALIDO", "SUNAT ya aceptó esta nota de crédito. No hace falta reenviarla.", 409);
-      const next: CreditNote = { ...note, status: "aceptado", sunat: acceptedResponse("nota_credito", note.number, Date.now()), attempts: note.attempts + 1 };
+      const next: CreditNote = { ...note, status: "aceptado", sunat: acceptedResponse("nota_credito", note.number, Date.now()), attempts: note.attempts + 1, ...acceptedNoteProof(d, note) };
       d.creditNotes[i] = next;
       commit();
       return next;
@@ -2043,8 +2060,9 @@ export function createMockClient(): ApiClient {
         id: `nc_${now.toString(36)}`, number, type: sale.document.type, branchId: sale.branchId, issuedAt: new Date(now).toISOString(), userName: u.name,
         voucherId: sale.id, voucherNumber: sale.number, customerName: toVoucher(d, sale).customerName, customerDocId: sale.document.customerDocId ?? "",
         reasonCode: plan.reason.code, reasonLabel: plan.reason.label, note: input.note.trim(), items: plan.items, total: plan.total, taxBase: plan.taxBase, igv: plan.igv,
-        returnedToStock: returnStock, status: "aceptado", sunat: acceptedResponse("nota_credito", number, now), attempts: 1,
+        returnedToStock: returnStock, status: "aceptado", sunat: acceptedResponse("nota_credito", number, now), attempts: 1, hash: null, qr: null,
       };
+      Object.assign(note, acceptedNoteProof(d, note));
       d.creditNotes.push(note);
       commit();
       return note;
@@ -2061,6 +2079,12 @@ export function createMockClient(): ApiClient {
     const d = get();
     return {
       staff: (id) => d.staff.find((x) => x.id === id),
+      worker: (id) => {
+        const w = d.workers.find((x) => x.id === id);
+        if (!w) return undefined;
+        const { pin: _pin, ...rest } = w;
+        return { ...rest, schedule: { ...rest.schedule, days: [...rest.schedule.days] } };
+      },
       product: (id) => d.products.find((x) => x.id === id),
       branch: (id) => d.branches.find((x) => x.id === id),
       lot: (id) => d.lots.find((x) => x.id === id),
