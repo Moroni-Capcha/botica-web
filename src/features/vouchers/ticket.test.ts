@@ -22,6 +22,11 @@ describe("ElectronicProof (QR y hash del ticket)", () => {
     expect(out).toContain("ticket-qr");
     expect(out).toContain(`Hash: ${hash}`);
   });
+  it("expone la cantidad de módulos para dimensionarlo por módulo (versión 4 = 33 + 8 de zona de silencio)", () => {
+    expect(html({ qr })).toMatch(/style="--qr-modules:\d+"/);
+    expect(html({ qr })).toContain('viewBox="0 0 41 41"');
+    expect(html({ qr })).toContain("--qr-modules:41");
+  });
   it("con solo el hash no dibuja QR, y con solo el QR no escribe Hash", () => {
     expect(html({ hash })).not.toContain("<svg");
     expect(html({ hash })).toContain("Hash:");
