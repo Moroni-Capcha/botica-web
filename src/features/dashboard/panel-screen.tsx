@@ -181,7 +181,7 @@ export function PanelScreen() {
           label="Venta de hoy"
           value={soles(totalToday)}
           loading={loading}
-          hint={lastWeek ? (vsWeek! >= 0 ? `Ya supera al ${lastWeekDow} pasado (${sol0(lastWeek.total)})` : `Faltan ${sol0(-vsWeek!)} para igualar el ${lastWeekDow} pasado`) : `Promedio diario: ${sol0(avg)}`}
+          hint={lastWeek && lastWeek.total > 0 ? (vsWeek! >= 0 ? `Ya supera al ${lastWeekDow} pasado (${sol0(lastWeek.total)})` : `Faltan ${sol0(-vsWeek!)} para igualar el ${lastWeekDow} pasado`) : `Promedio diario: ${sol0(avg)}`}
           progress={goalProgress(totalToday, lastWeek?.total)}
         />
         <Kpi index={1} icon={Receipt} label="Comprobantes" value={String(ticketsToday)} loading={loading} hint={ticketsToday ? `Ticket promedio ${soles(totalToday / ticketsToday)}` : "Aún no hay ventas hoy"} />
