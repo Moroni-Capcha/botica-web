@@ -182,7 +182,7 @@ export function VouchersScreen() {
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
               <Input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Número, cliente o DNI/RUC" className="pl-9" aria-label="Buscar comprobante" />
             </div>
-            <Select value={kind} onChange={(e) => setKind(e.target.value as RowKind | "todos")} className="min-w-0 flex-1 sm:w-48 sm:flex-none" aria-label="Tipo de comprobante">
+            <Select value={kind} onChange={(e) => setKind(e.target.value as RowKind | "todos")} className="min-w-0 flex-1 basis-44 sm:w-48 sm:flex-none" aria-label="Tipo de comprobante">
               <option value="todos">Todos los tipos</option>
               {(Object.keys(KIND_LABEL) as RowKind[]).map((k) => (
                 <option key={k} value={k}>{KIND_LABEL[k]}</option>
