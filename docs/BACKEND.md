@@ -447,7 +447,7 @@ Cada fase termina cuando **las pantallas listadas funcionan contra tu backend si
    - El envío es asíncrono: el comprobante sigue `pendiente` hasta que SUNAT responde; el servidor lo consulta y el front solo ve el estado.
    - Un `rechazado` se reenvía con `PUT` al mismo documento (conserva serie y correlativo, sin huecos); nunca se emite un segundo número.
    - La baja se acepta al instante; si SUNAT la rechaza después queda registrada en el servidor (hoy el contrato no la expone al front).
-   - Con el plan del proveedor agotado, reenviar, emitir una nota o anular responde `503 PROVEEDOR_NO_DISPONIBLE`; una baja rechazada, `409 ANULACION_RECHAZADA`.
+   - Con el plan del proveedor agotado, reenviar, emitir una nota o anular responde `503 PROVEEDOR_NO_DISPONIBLE`; una baja rechazada, `409 ANULACION_RECHAZADA`. La nota de crédito de una boleta no se puede dar de baja (SUNAT la rechaza con 2310); el backend lo rechaza antes de llamar. Un reenvío sobre un documento que SUNAT ya aceptó devuelve el estado `aceptado` en lugar de rechazarlo. Verificado con la API real en beta: boleta, factura y nota de crédito aceptadas; bajas de boleta y factura aceptadas. Sin verificar: corrección con `PUT` de un rechazado real, baja de la nota de crédito de una factura y el aviso de tope del plan.
    - El `409 ESTADO_INVALIDO` también aparece si ya hay un envío o baja en curso para ese documento: el front solo muestra el `message`.
 
 ### 8.2 Dinero y caja

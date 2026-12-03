@@ -76,7 +76,7 @@ Cualquier respuesta 4xx o 5xx trae este cuerpo. El front muestra `message` tal c
 | 409 | `MARCA_FUERA_DE_ORDEN` | La marca no corresponde (p. ej. salida sin entrada) | Muestra `message` |
 | 409 | `CAJA_ABIERTA` | Se intenta abrir una caja que ya está abierta | Muestra `message` |
 | 409 | `ESTADO_INVALIDO` | La acción no corresponde al estado del traslado, del comprobante (p. ej. reenviar uno ya aceptado) o de la cuenta de una botica en la consola. También: "ya se está enviando a SUNAT" (un reenvío en curso), "se está anulando" (nota de crédito sobre un comprobante en baja), "no se puede anular: nunca llegó al proveedor" y el proveedor ya tiene ese número (reenvío de un rechazado) | Muestra `message` |
-| 409 | `ANULACION_RECHAZADA` | El proveedor o SUNAT rechazó la baja del comprobante. No cambia nada | Muestra `message` |
+| 409 | `ANULACION_RECHAZADA` | El proveedor o SUNAT rechazó la baja del comprobante, o se pidió dar de baja la nota de crédito de una boleta (SUNAT no lo admite). No cambia nada | Muestra `message` |
 | 409 | `PLAZO_VENCIDO` | Anulación de un comprobante aceptado emitido hace más de 7 días | Muestra `message` (la salida es una nota de crédito) |
 | 409 | `LOCAL_INACTIVO` | Se opera (vende, ingresa, traslada, abre caja, emite) en un local desactivado | Muestra `message` |
 | 409 | `LOCAL_NO_SE_PUEDE_CERRAR` | Desactivar un local con stock, caja abierta o traslados pendientes, o que es el único activo (el `message` lista los motivos) | Muestra `message` |
