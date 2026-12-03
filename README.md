@@ -191,7 +191,7 @@ El front de los seis puntos está terminado contra el contrato (`docs/API.md`) y
 | 1 | Varias boticas, ingreso del dueño con correo y contraseña | Hecho (`X-Botica`, `/login`) | Resolver la botica por `X-Botica` o subdominio; cuentas del dueño con hash de contraseña |
 | 2 | Plan, facturación y estado de la cuenta | Hecho (Ajustes, aviso, solo lectura, módulos) y consola de Digi!HME | Cobro real y renovación; rechazar endpoints de módulos fuera del plan |
 | 3 | Registro y configuración inicial | Hecho (`/registro`, pasos en el panel) | `POST /public/signup` y envío de correos |
-| 4 | Comprobantes con SUNAT | Hecho (estado, reenvío, baja, nota de crédito, ticket de 80 mm) | Envío real a SUNAT con el proveedor de facturación; entregar `hash` y `qr` (ya en el contrato) |
+| 4 | Comprobantes con SUNAT | Hecho (estado, reenvío, baja, nota de crédito, ticket de 80 mm) | Envío real a SUNAT: el backend ya tiene el adaptador `sunat-api` (verificado en beta; faltan credenciales por botica y el permiso de uso en producción); entregar `hash` y `qr` (ya en el contrato) |
 | 5 | Punto de venta sin internet | Hecho (PWA, cola, `clientSaleId`) | `POST /sales/sync` idempotente |
 | 6 | Auditoría, consola interna, monitoreo, paginación | Hecho (`/auditoria`, `/consola`, `monitoring.ts`, `Page<T>`) | Registrar la auditoría en un solo punto del servidor, cuentas de operador y `/platform/*`, conectar el SDK de Sentry (ver arriba) |
 

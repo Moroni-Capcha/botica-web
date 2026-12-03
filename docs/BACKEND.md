@@ -443,6 +443,12 @@ Cada fase termina cuando **las pantallas listadas funcionan contra tu backend si
 4. **`created` vs `replayed` en `/sales/sync`:** una venta repetida es `replayed` (no se toca stock ni correlativo). Un error pasajero va como `failed` con `ERROR_INTERNO` y el front la reintenta sola; cualquier otro código es rechazo definitivo.
 5. **Errores que afectan a todo el lote de `/sales/sync`** van como respuesta HTTP sin `results` (`401`, `403 CUENTA_SUSPENDIDA`, `400`, 5xx). El front espera con retardo creciente (5 s, 10 s, 20 s… hasta 5 min).
 6. **Tiempos del front:** `POST /sales` espera 20 s; `/sales/sync`, 60 s. Una venta lenta se guarda sin conexión y se reintenta con la misma `clientSaleId`: tu idempotencia debe resistir una venta que sí llegó pero cuya respuesta se perdió.
+7. **Proveedor SUNAT (decisiones del backend, ver su README «Proveedor SUNAT»):**
+   - El envío es asíncrono: el comprobante sigue `pendiente` hasta que SUNAT responde; el servidor lo consulta y el front solo ve el estado.
+   - Un `rechazado` se reenvía con `PUT` al mismo documento (conserva serie y correlativo, sin huecos); nunca se emite un segundo número.
+   - La baja se acepta al instante; si SUNAT la rechaza después queda registrada en el servidor (hoy el contrato no la expone al front).
+   - Con el plan del proveedor agotado, reenviar, emitir una nota o anular responde `503 PROVEEDOR_NO_DISPONIBLE`; una baja rechazada, `409 ANULACION_RECHAZADA`.
+   - El `409 ESTADO_INVALIDO` también aparece si ya hay un envío o baja en curso para ese documento: el front solo muestra el `message`.
 
 ### 8.2 Dinero y caja
 
@@ -510,7 +516,7 @@ Cosas que no se pudieron confirmar con el código ni con `API.md`. Cada una trae
 7. **Permisos por endpoint no especificados:** ¿quién puede `PATCH /lots/discount` y `POST /lots/:id/write-off` (solo su local, entendido), `POST /customers`, `PUT /customers/:id` y `POST /purchases`? Y la lista exacta de `user.permissions` por rol (el mock tiene una; `API.md` dice "los define el backend"). Además `GET /reports/sales` acepta encargado, pero el mock no le da el módulo `reportes`.
 8. **Venta offline que llega con la caja cerrada:** hoy es rechazo definitivo (`CAJA_CERRADA`). ¿El servidor debe aceptarla por `soldAt` (hora real del cobro) y asignarla al turno que estaba abierto entonces?
 9. **Token:** ¿Bearer en `sessionStorage` (como hoy) o cookie httpOnly (exige cambio en `token.ts` y `credentials: "include"` en `http.ts`)? ¿Cuánto dura la sesión (el mock usa 12 h)? ¿Hay refresco de token?
-10. ~~**QR y hash de la representación impresa**~~ Resuelta por contrato: `ElectronicState` trae `hash` y `qr` (ver "Ticket: QR y hash"). Queda por decidir qué proveedor de facturación los entrega.
+10. ~~**QR y hash de la representación impresa**~~ Resuelta por contrato: `ElectronicState` trae `hash` y `qr` (ver "Ticket: QR y hash"). El hash lo entrega el proveedor (`hash_cpe`) y el backend arma el `qr` con sus propios datos; solo salen tras la aceptación.
 11. **Subdominio o `X-Botica`:** `API.md` permite ambos. ¿Se implementa solo el header por ahora?
 12. **Cuentas de operador de la plataforma:** no existe endpoint para crearlas (solo la del mock). ¿Se siembran por script?
 13. **Zona horaria de los instantes:** el mock guarda UTC (`toISOString`) y `API.md` muestra `-05:00`. ¿Se acepta UTC con `Z` siempre?
