@@ -246,6 +246,9 @@ export const AUDIT_RULES: { [K in keyof ApiClient]?: Rule<K, any> } = {
       return change ? { action: "botica_editada", entity: "botica", entityId: null, entityLabel: result.name, ...change } : null;
     },
   }),
+  updateBillingSettings: rule<"updateBillingSettings">({
+    ok: ({ result }) => ({ action: "facturacion_configurada", entity: "facturacion", entityId: null, entityLabel: "Facturación electrónica", after: { ruc: result.ruc, environment: result.environment } }),
+  }),
   updateRules: rule<"updateRules", AuditFields>({
     before: (_a, look) => flattenRules(look.rules()),
     ok: ({ before, result }) => {

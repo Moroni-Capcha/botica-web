@@ -7,7 +7,7 @@ import { ApiError } from "../errors";
 import type {
   SalesReportLine, AttendanceMark, AttendanceSettings, KioskWorker, Worker, CustomerPurchase, CustomerInput,
   Branch, CashClosing, CashMovement, CashSession, Customer, CustomerSummary, ExpiryThresholds, KardexEntry, Lot, MoveType, Product, ProductInput, ProductVelocity, Purchase, PurchasingSettings, Sale, SaleRequest, Session,
-  StaffSummary, Supplier, SupplierInput, Transfer, TransferItem, User, Role, StaffAccount, AccountInput, BranchInput, RulesInput, Pharmacy, Plan, Account, AccountStatus, BoticaPublic, PlanOffer, SignUpInput, Setup, SetupStep,
+  StaffSummary, Supplier, SupplierInput, Transfer, TransferItem, User, Role, StaffAccount, AccountInput, BranchInput, RulesInput, Pharmacy, Plan, Account, AccountStatus, BoticaPublic, PlanOffer, SignUpInput, Setup, SetupStep, BillingSettings,
   CreditNote, ElectronicState, Voucher, VoidInfo, SaleSyncResult, AuditEntry, AuditQuery, Page,
 } from "../types";
 import { SYNC_BATCH_MAX } from "@/lib/domain/offline-sales";
@@ -30,13 +30,14 @@ import { isValidBoticaCode, isValidEmail, normalizeBoticaCode, normalizeEmail, p
 import { findPlan, listPlanOffers, TRIAL_DAYS } from "@/lib/domain/plans";
 import { isSetupStep, normalizeDone, SETUP_STEPS } from "@/lib/domain/onboarding";
 import { accountErrors, accountGuard, branchErrors, branchSlug, deactivateBlockers, planUsage, hasErrors, normalizePharmacy, pharmacyErrors, rulesErrors } from "@/lib/domain/settings";
+import { firstBillingError } from "@/lib/domain/billing-settings";
 import { netPayments, netPurchase, returnLines, returnsByMethod, type LotCost } from "@/lib/domain/returns";
 import { buildSunatQr, demoDigest } from "@/lib/domain/sunat-qr";
 import { acceptedResponse, allocateReturn, canResend, creditableLines, creditNoteNumber, creditedTotalOf, noteSeries, planCreditNote, voidBlocker, voidReasonError } from "@/lib/domain/vouchers";
 import { SEED_DAILY_UNITS, SEED_LOT_PLAN, SEED_PRODUCTS, SEED_SUC_MISSING } from "./seed-data";
 
 const KEY = "bh.mock.v1";
-const VERSION = 18; // subir cuando cambie la forma de los datos: se regeneran
+const VERSION = 19; // subir cuando cambie la forma de los datos: se regeneran
 const DAY = 86_400_000;
 
 /**
@@ -83,6 +84,8 @@ interface MockDb {
   account: Account;
   /** Primera configuración: pasos ya hechos. */
   setup: { done: SetupStep[] };
+  /** Facturación electrónica: solo el estado. La clave SOL, el certificado y sus contraseñas nunca se guardan. */
+  billing: BillingSettings;
   staff: StaffRecord[];
   products: Product[];
   lots: Lot[];
@@ -198,6 +201,7 @@ function seed(now: number): MockDb {
     boticaCode: MOCK_BOTICA_CODE,
     account: { status: "active", renewsAt: limaDay(t0 + 30 * DAY), modules: [...ALL_MODULES] },
     setup: { done: [...SETUP_STEPS] },
+    billing: { status: "configurado", environment: "beta", ruc: "20609876543", ubigeo: "150101", solUser: "MODDATOS", certificateName: "certificado-demo.pfx", configuredAt: new Date(t0).toISOString() },
     staff: [
       { id: "u1", name: "Carmen Salazar", role: "admin", branchId: null, email: "dueno@botica-huanuco.pe", password: "Clave2026!", pin: "1234", active: true },
       { id: "u2", name: "Q.F. Daniel Rojas", role: "encargado", branchId: "principal", pin: "1111", active: true },
@@ -669,6 +673,7 @@ function seedEmpty(input: SignUpInput, now: number): MockDb {
     boticaCode: input.code,
     account: { status: "trial", trialEndsAt: limaDay(now + TRIAL_DAYS * DAY), modules: [...plan.modules] },
     setup: { done: [] },
+    billing: { status: "sin_configurar", environment: null, ruc: null, ubigeo: null, solUser: null, certificateName: null, configuredAt: null },
     // Sin PIN de mostrador todavía: el dueño ingresa con correo y contraseña. Un PIN vacío nunca coincide.
     staff: [{ id: "u1", name: input.ownerName.trim(), role: "admin", branchId: null, email: normalizeEmail(input.email), password: input.password, pin: "", active: true }],
     products: [],
@@ -1017,7 +1022,7 @@ export function createMockClient(): ApiClient {
     async getSetup(): Promise<Setup> {
       await wait(60);
       requireAdmin(currentUser(), "la primera configuración");
-      return { done: normalizeDone(get().setup.done) };
+      return { done: normalizeDone(get().setup.done), billingConfigured: get().billing.status === "configurado" };
     },
     async completeSetupStep(step: SetupStep): Promise<Setup> {
       await wait(100);
@@ -1026,7 +1031,7 @@ export function createMockClient(): ApiClient {
       const d = get();
       d.setup.done = normalizeDone([...d.setup.done, step]);
       commit();
-      return { done: [...d.setup.done] };
+      return { done: [...d.setup.done], billingConfigured: d.billing.status === "configurado" };
     },
     async getPublicConfig() {
       await wait(80);
@@ -1043,6 +1048,28 @@ export function createMockClient(): ApiClient {
       d.pharmacy = p;
       commit();
       return p;
+    },
+    async getBillingSettings() {
+      await wait(80);
+      requireAdmin(currentUser(), "la facturación electrónica");
+      return { ...get().billing };
+    },
+    async updateBillingSettings(input) {
+      await wait(400);
+      requireAdmin(currentUser(), "la facturación electrónica");
+      const d = get();
+      const message = firstBillingError(input, d.pharmacy);
+      if (message) fail("DATOS_INVALIDOS", message);
+      // Respuestas del proveedor simuladas, para probar la pantalla sin backend.
+      if (input.solUser.trim() === "CAIDO") fail("PROVEEDOR_NO_DISPONIBLE", "El servicio de facturación no responde. Inténtalo en unos minutos.", 503);
+      if (d.pharmacy.ruc === "20000000099") fail("RUC_EN_USO", "Ese RUC ya está registrado en el servicio de facturación.", 409);
+      if (input.certificatePassword === "mala") fail("DATOS_INVALIDOS", "La contraseña del certificado no es correcta.");
+      d.billing = {
+        status: "configurado", environment: input.environment, ruc: d.pharmacy.ruc, ubigeo: input.ubigeo.trim(),
+        solUser: input.solUser.trim(), certificateName: input.certificate.name.trim(), configuredAt: new Date().toISOString(),
+      };
+      commit();
+      return { ...d.billing };
     },
     async createBranch(input) {
       await wait(260);

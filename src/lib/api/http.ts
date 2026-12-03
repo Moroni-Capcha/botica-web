@@ -1,7 +1,7 @@
 /** Implementación del contrato contra la API REST del backend. Endpoints: docs/API.md */
 import type { ApiClient, BranchStock, NewCustomer, PlatformClient, PublicConfig } from "./contract";
 import { ApiError, isSessionExpiry } from "./errors";
-import type { PlanOffer, SignUpInput, Setup, SetupStep, Account, AccountInput, BoticaPublic, Branch, BranchCreateInput, BranchCreated, BranchInput, BranchSeries, Pharmacy, RulesInput, StaffAccount, SalesReportLine, ContactRequest, CustomerInput, CustomerPurchase, CustomerSummary, RefillInfo, Dashboard, AttendanceMark, ClockRequest, KioskWorker, ManualMarkRequest, Worker, WorkerInput } from "./types";
+import type { BillingSettings, BillingSettingsRequest, PlanOffer, SignUpInput, Setup, SetupStep, Account, AccountInput, BoticaPublic, Branch, BranchCreateInput, BranchCreated, BranchInput, BranchSeries, Pharmacy, RulesInput, StaffAccount, SalesReportLine, ContactRequest, CustomerInput, CustomerPurchase, CustomerSummary, RefillInfo, Dashboard, AttendanceMark, ClockRequest, KioskWorker, ManualMarkRequest, Worker, WorkerInput } from "./types";
 import type { ApiErrorBody, BranchId, CashCloseRequest, CashClosing, CashMovement, CashMovementRequest, CashSession, CashSummary, Customer, Kardex, Lot, Product, ProductInput, ProductVelocity, Purchase, PurchaseRequest, Supplier, SupplierInput, Transfer, TransferAskRequest, TransferSendRequest, Sale, SaleRequest, Session, StaffSummary, User, WriteOffRequest } from "./types";
 import type { CreditNote, CreditNoteRequest, Voucher, VoidRequest, SaleSyncRequest, SaleSyncResponse, AuditEntry, AuditQuery, CustomersQuery, Page, PlatformMetrics, PlatformSession, TenantAction, TenantDetail, TenantPage, TenantSummary, TenantsQuery } from "./types";
 import { tenantStore } from "./tenant";
@@ -92,6 +92,8 @@ export function createHttpClient(baseUrl: string): ApiClient {
     completeSetupStep: (step: SetupStep) => request<Setup>("POST", `/setup/steps/${encodeURIComponent(step)}`),
 
     updatePharmacy: (input: Pharmacy) => request<Pharmacy>("PUT", "/settings/pharmacy", input),
+    getBillingSettings: () => request<BillingSettings>("GET", "/settings/billing"),
+    updateBillingSettings: (input: BillingSettingsRequest) => request<BillingSettings>("PUT", "/settings/billing", input),
     createBranch: (input: BranchCreateInput) => request<BranchCreated>("POST", "/settings/branches", input),
     deactivateBranch: (id: BranchId, reason: string) => request<Branch>("POST", `/settings/branches/${encodeURIComponent(id)}/deactivate`, { reason }),
     activateBranch: (id: BranchId) => request<Branch>("POST", `/settings/branches/${encodeURIComponent(id)}/activate`),
