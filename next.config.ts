@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Salida autónoma (`.next/standalone`) para la imagen de Docker.
+  output: "standalone",
   reactStrictMode: true,
   poweredByHeader: false,
   // El proyecto aún no tiene ESLint configurado; los tipos se revisan con `npm run typecheck`.
