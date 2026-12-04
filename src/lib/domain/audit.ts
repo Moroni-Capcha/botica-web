@@ -57,6 +57,7 @@ export const ACTION_GROUPS: { id: string; label: string; actions: { id: AuditAct
     actions: [
       { id: "botica_creada", label: "Creó la botica" }, { id: "plan_cambiado", label: "Cambió el plan" }, { id: "prueba_extendida", label: "Extendió la prueba" },
       { id: "cuenta_suspendida", label: "Suspendió la cuenta" }, { id: "cuenta_reactivada", label: "Reactivó la cuenta" },
+      { id: "pago_registrado", label: "Pago registrado" },
     ],
   },
 ];

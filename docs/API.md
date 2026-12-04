@@ -27,7 +27,7 @@ Las listas que pueden crecer sin límite (auditoría, kardex, clientes) se puede
 ```
 
   `total` cuenta todo lo que cumple los filtros, no solo la página. Orden estable (el mismo en todas las páginas) para que no se repitan ni se salten filas.
-- Hoy usan esta convención: `GET /audit` y `GET /platform/tenants` (siempre por páginas), y `GET /kardex` y `GET /customers/all` (opcional, con `page`). **Todavía sin paginar a propósito:** `GET /vouchers` y `GET /credit-notes` (la pantalla filtra por estado y tipo y cuenta pendientes sobre todo el periodo, de hasta un año; paginarlos exige filtros en el servidor, `status`, `type` y `q`, y un conteo por estado) y los reportes (se calculan sobre el periodo completo). Cuando el volumen lo pida se paginan con esta misma convención.
+- Hoy usan esta convención: `GET /audit`, `GET /platform/tenants`, `GET /platform/tenants/:code/payments` y `GET /account/payments` (siempre por páginas), y `GET /kardex` y `GET /customers/all` (opcional, con `page`). **Todavía sin paginar a propósito:** `GET /vouchers` y `GET /credit-notes` (la pantalla filtra por estado y tipo y cuenta pendientes sobre todo el periodo, de hasta un año; paginarlos exige filtros en el servidor, `status`, `type` y `q`, y un conteo por estado) y los reportes (se calculan sobre el periodo completo). Cuando el volumen lo pida se paginan con esta misma convención.
 - Las reglas (`normalizePage`, `paginate`, `pageWindow`) están en `src/lib/domain/pagination.ts`, con pruebas; el backend puede aplicar los mismos casos.
 - Los filtros se envían al servidor junto con la página (p. ej. `q`, `userId`), porque el front ya no tiene la lista completa para filtrar.
 
@@ -75,6 +75,7 @@ Cualquier respuesta 4xx o 5xx trae este cuerpo. El front muestra `message` tal c
 | 409 | `LOTE_CONFLICTO` | El lote ya existe en el local con otra fecha de vencimiento (o se estaba ingresando al mismo tiempo) | Muestra `message` |
 | 409 | `MARCA_FUERA_DE_ORDEN` | La marca no corresponde (p. ej. salida sin entrada) | Muestra `message` |
 | 409 | `CAJA_ABIERTA` | Se intenta abrir una caja que ya está abierta | Muestra `message` |
+| 409 | `PAGO_REQUERIDO` | Reactivar desde la consola una cuenta suspendida cuya renovación (`renewsAt`) ya pasó: hay que registrar el pago | Muestra `message` |
 | 409 | `ESTADO_INVALIDO` | La acción no corresponde al estado del traslado, del comprobante (p. ej. reenviar uno ya aceptado) o de la cuenta de una botica en la consola. También: "ya se está enviando a SUNAT" (un reenvío en curso), "se está anulando" (nota de crédito sobre un comprobante en baja), "no se puede anular: nunca llegó al proveedor" y el proveedor ya tiene ese número (reenvío de un rechazado) | Muestra `message` |
 | 409 | `ANULACION_RECHAZADA` | El proveedor o SUNAT rechazó la baja del comprobante, o se pidió dar de baja la nota de crédito de una boleta (SUNAT no lo admite). No cambia nada | Muestra `message` |
 | 409 | `PLAZO_VENCIDO` | Anulación de un comprobante aceptado emitido hace más de 7 días | Muestra `message` (la salida es una nota de crédito) |
@@ -173,12 +174,18 @@ En el mock, el dueño de ejemplo es `dueno@botica-huanuco.pe` con contraseña `C
 ```
 
 - `status`: `trial` (prueba), `active`, `overdue` (vencida: avisa, pero se puede operar) o `suspended` (solo lectura).
-- `trialEndsAt` (solo `trial`) y `renewsAt` (solo `active`): días locales `YYYY-MM-DD` (America/Lima).
+- `trialEndsAt` (solo `trial`) y `renewsAt` (cuentas que pagan: la próxima renovación, el último día cubierto por el pago): días locales `YYYY-MM-DD` (America/Lima).
 - `modules`: ids de módulo del plan (los de `src/lib/nav.ts`). El front muestra solo los que están aquí y además en `user.permissions` (`allowedModules`). El backend debe rechazar también los endpoints de un módulo que el plan no incluye.
-- El backend devuelve el estado ya calculado: una prueba cuyo `trialEndsAt` quedó atrás llega como `overdue` (`effectiveStatus` en `src/lib/domain/account.ts`). El front aplica la misma regla por si el dato llega viejo.
+- El backend devuelve el estado ya calculado con `effectiveStatus` (`src/lib/domain/account.ts`); el front aplica la misma regla por si el dato llega viejo:
+  - Una prueba cuyo `trialEndsAt` quedó atrás llega como `overdue`.
+  - **Gracia de pago.** Una cuenta guardada como `active` con `renewsAt` es `active` hasta el mismo día de `renewsAt` (incluido). Desde el día siguiente es `overdue` (solo avisa, se puede operar) y, pasados 7 días (`GRACE_DAYS`), es `suspended` (solo lectura): con `renewsAt = 2026-12-01`, el 12-01 es `active`, del 12-02 al 12-08 es `overdue` y desde el 12-09 es `suspended`. Una cuenta `active` sin `renewsAt` no vence.
+  - `suspended` guardado (por una acción de soporte) se respeta tal cual.
+- **Cómo se renueva:** solo con un pago registrado por Digi!HME (`POST /platform/tenants/:code/payments`, ver "Consola interna"). Pagar deja la cuenta `active` y mueve `renewsAt`; no hay otra forma de mover esa fecha.
 - Vive en un endpoint propio porque el estado y las fechas cambian con la facturación y no deben ser públicos. Solo los ids de módulo se repiten en `PublicConfig.plan.modules`, para que el ingreso (sin sesión) sepa si mostrar la marcación de asistencia.
 - **Solo lectura:** con `suspended`, todo `POST`, `PUT`, `PATCH` y `DELETE` responde `403 CUENTA_SUSPENDIDA`, excepto `/auth/login`, `/auth/owner-login` y `/auth/logout`. Los `GET` siguen funcionando.
 - Para probar en el mock: `setMockAccount({ status: "suspended" })` (exportada desde `src/lib/api/mock/client.ts`) o editar `account` dentro de `bh.mock.v1` en localStorage.
+
+`GET /account/payments?page=1&pageSize=25` (**solo `admin`**, `403 SIN_PERMISO` para un encargado) → `Page<Payment>`: los pagos de la suscripción de la botica de la sesión, del más reciente al más antiguo (por `paidOn` y, a igual día, por `createdAt`), para mostrarlos en Ajustes > Plan. Es de solo lectura y sigue funcionando con la cuenta suspendida. Siempre por páginas (ver "Paginación en el servidor"). Los `Payment` van **sin** `boticaCode` ni `registeredBy`: la botica no ve el nombre de quien de Digi!HME registró el pago. Forma de `Payment`: ver "Pagos de la suscripción" en la consola interna.
 
 ### Panel del día (octava entrega)
 
@@ -727,7 +734,7 @@ Pantalla `Auditoría` (módulo `auditoria`, solo `admin`, incluido desde el Plan
 | Cuentas | `cuenta_creada`, `cuenta_editada` (incluye cambios de rol, local, estado y PIN) |
 | Personal y asistencia | `marca_manual` (entidad `asistencia`; `entityLabel` = nombre del trabajador; `after`: `type`, `at`, `reason`), `trabajador_creado` y `trabajador_editado` (entidad `trabajador`; claves `name`, `role`, `branch`, `start`, `end`, `days` como `1,2,3` con 0 = domingo, `active`; de un cambio de PIN solo queda `pinChanged: true`) |
 | Ajustes | `facturacion_configurada` (entidad `facturacion`; `after`: `ruc`, `environment`; nunca la clave SOL ni el certificado), `botica_editada`, `reglas_editadas`, `local_creado`, `local_editado`, `local_desactivado`, `local_activado` |
-| Digi!HME | `botica_creada`, `plan_cambiado`, `prueba_extendida`, `cuenta_suspendida`, `cuenta_reactivada` (con el motivo en `after.reason`) |
+| Digi!HME | `botica_creada`, `plan_cambiado`, `prueba_extendida`, `cuenta_suspendida`, `cuenta_reactivada` (con el motivo en `after.reason`) y `pago_registrado` (ver "Pagos de la suscripción") |
 
 - La marcación pública del equipo del local (`POST /attendance/clock`) **no** se registra: no hay sesión y cada marca ya es su propio registro. Una edición de trabajador que no cambia nada no deja entrada.
 - Solo se registran las acciones que **se completaron**; la excepción es `sesion_fallida`. Una escritura rechazada (por ejemplo `CUENTA_SUSPENDIDA`) no deja entrada.
@@ -783,10 +790,45 @@ Pantalla `/consola` para el equipo de Digi!HME (el operador de la plataforma). *
 | `change_plan` | `{ "planId": "cadena", "reason": "…" }` | Cambia el plan, el límite de locales y los módulos (`Account.modules`) al plan nuevo. `400` si el plan no existe; `409 ESTADO_INVALIDO` si ya lo tiene; `409 LIMITE_DEL_PLAN` si tiene más locales activos de los que permite el plan nuevo (debe desactivarlos antes). Auditoría: `plan_cambiado`. |
 | `extend_trial` | `{ "days": 7, "reason": "…" }` | Solo una botica en prueba (también si ya venció): suma de 1 a 60 días desde el fin de la prueba, o desde hoy si ya pasó, y vuelve a `trial`. `409 ESTADO_INVALIDO` en otro estado (si está suspendida, reactivarla primero). Auditoría: `prueba_extendida`. |
 | `suspend` | `{ "reason": "…" }` | Pasa a `suspended` (solo lectura: toda escritura de la botica responde `403 CUENTA_SUSPENDIDA`). Conserva las fechas. `409 ESTADO_INVALIDO` si ya lo está. Auditoría: `cuenta_suspendida`. |
-| `reactivate` | `{ "reason": "…" }` | Solo desde `suspended`. Vuelve a `trial` si tenía fecha de prueba (si ya pasó, se ve como `overdue`) y, si no, a `active` (con `renewsAt` a 30 días si no tenía). Auditoría: `cuenta_reactivada`. |
+| `reactivate` | `{ "reason": "…" }` | Solo desde `suspended` (estado ya calculado: también una cuenta guardada como `active` que pasó la gracia de pago; `suspend` sobre ella responde `409 ESTADO_INVALIDO`). `409 PAGO_REQUERIDO` ("Para reactivar esta cuenta registra el pago de la renovación.") si la cuenta tiene `renewsAt` y es anterior a hoy (día de Lima): una renovación vencida solo se resuelve registrando un pago (`POST /platform/tenants/:code/payments`), que además la deja activa. Si no, vuelve a `trial` si tenía fecha de prueba (si ya pasó, se ve como `overdue`) y, si no, a `active` (con `renewsAt` a 30 días si no tenía; el mismo día de `renewsAt` todavía se reactiva). Auditoría: `cuenta_reactivada`. La consola no ofrece "Reactivar" en ese caso (`tenantActions(t, today)`), ofrece "Registrar pago". |
 
 - `404 BOTICA_NO_ENCONTRADA` si el código no existe.
 - **Operador de prueba del mock (no existe en producción):** `soporte@digi-hme.pe` · `Consola2026!`. El token vive en `sessionStorage` bajo `bh.platform.session`, aparte de `bh.session` (la botica).
+
+#### Pagos de la suscripción
+
+Hoy el cobro es **manual**: la botica paga por transferencia, Yape o depósito y alguien de Digi!HME registra el pago en la consola. Más adelante una pasarela podrá registrar pagos por su cuenta sin cambiar el contrato: por eso cada pago dice su `source`.
+
+`Payment`:
+
+```json
+{
+  "id": "p12", "boticaCode": "botica-huanuco", "months": 3, "method": "yape", "amount": 389.4, "reference": "Op. 0045821",
+  "paidOn": "2026-12-04", "periodFrom": "2026-12-04", "periodTo": "2027-03-04", "source": "manual",
+  "registeredBy": "Soporte Digi!HME", "createdAt": "2026-12-04T10:12:00-05:00"
+}
+```
+
+- `months`: 1 a 12. `method`: `transferencia`, `yape`, `deposito` u `otro`. `amount`: soles con IGV, `round2`, mayor que 0 (lo que la botica pagó de verdad; el servidor no lo compara con el precio del plan). `reference`: opcional, 0 a 60 caracteres de texto libre (número de operación o una nota); **nunca** números de cuenta ni de tarjeta (`400 DATOS_INVALIDOS` si trae 13 o más dígitos seguidos).
+- `paidOn`: día local en que se recibió el dinero. `periodFrom` y `periodTo`: el periodo que cubre; `periodTo` es el `renewsAt` que quedó. `source`: `manual` (registrado por un operador) o `gateway` (pasarela, futuro). `registeredBy`: nombre del operador (solo en la consola; falta en `source: "gateway"`). `boticaCode`: solo en las respuestas de la consola.
+- Precio sugerido para el formulario: precio mensual **con IGV** del plan (`PlanOffer.priceMonthly`) × meses, con `round2` (`suggestedAmount`). El operador lo puede cambiar.
+
+`POST /platform/tenants/:code/payments` con una `PaymentInput` → `201` (o `200` si es la repetición de una clave ya usada) `{ "payment": Payment, "tenant": TenantSummary }`: registra un pago y renueva la cuenta. Solo el operador (token de operador, sin `X-Botica`).
+
+```json
+{ "months": 3, "method": "yape", "amount": 389.4, "reference": "Op. 0045821", "paidOn": "2026-12-04", "idempotencyKey": "3f6c1a52-8d0e-4c0b-9a57-0b7e1f2d4c11" }
+```
+
+- **Idempotencia** (`idempotencyKey`, obligatoria): 8 a 64 caracteres, solo letras, números, `-` y `_` (`400 DATOS_INVALIDOS` si falta o no cumple). El front genera **una clave por cada vez que se abre el diálogo** (por ejemplo con `crypto.randomUUID()`) y la reenvía igual si el operador vuelve a pulsar "Registrar" o la red repite la petición. El servidor guarda la clave por botica: si ya existe un pago con esa clave en esa botica, responde **`200`** con el `payment` y el `tenant` **originales** (el `tenant` con su estado de hoy), sin registrar otro pago, sin renovar otra vez y sin otra entrada de auditoría. Una clave distinta es un pago nuevo (`201`). La misma clave en otra botica es otro pago. El resto del cuerpo de una repetición se ignora. La clave no forma parte de `Payment` ni sale en ninguna respuesta.
+
+- `paidOn` es opcional (por defecto hoy en Lima), no puede ser futuro. Los espacios sobrantes de `reference` se recortan.
+- **Renovación** (`renewalAfterPayment` en `src/lib/domain/account.ts`): `periodFrom` es el más tarde entre el `renewsAt` actual y hoy (`today`, Lima, no `paidOn`): pagar antes de tiempo suma desde el `renewsAt` y pagar tarde suma desde hoy. `periodTo = addMonthsLima(periodFrom, months)`: meses de calendario; si el día no existe en el mes de llegada pasa al último día de ese mes (31 de enero + 1 mes = 28 de febrero). La cuenta queda `active` con `renewsAt = periodTo`; si venía de una prueba, se borra `trialEndsAt`. Pagar una cuenta `overdue` o `suspended` la reactiva. Los módulos y el plan no cambian.
+- Errores: `400 DATOS_INVALIDOS` con el mensaje en español (por ejemplo "Elige de 1 a 12 meses.", "Elige cómo pagó.", "Escribe un monto mayor que cero.", "La referencia admite hasta 60 caracteres.", "La fecha del pago no puede ser futura.", "No escribas números de cuenta ni de tarjeta: solo el número de operación.", "Falta la clave de la operación (de 8 a 64 caracteres: letras, números, guion y guion bajo)."); `404 BOTICA_NO_ENCONTRADA`.
+- Auditoría en esa botica: `pago_registrado` (`userId: null`, `userName: "Digi!HME"`, `entity: "plan"`, `entityLabel` = nombre del plan, `before: { status, renewsAt }`, `after: { status, renewsAt, months, method, amount, reason }`, donde `reason` es la `reference` o vacío). Nunca datos personales de la botica ni de sus clientes, ni números de cuenta o tarjeta.
+
+`GET /platform/tenants/:code/payments?page=1&pageSize=25` → `Page<Payment>` (ver "Paginación en el servidor"): los pagos de esa botica, del más reciente al más antiguo (por `paidOn` y, a igual día, por `createdAt`). Siempre por páginas. `404 BOTICA_NO_ENCONTRADA`. La botica ve los suyos, sin `boticaCode` ni `registeredBy`, en `GET /account/payments`.
+
+`GET /account/payment-info` → `{ "methods": PaymentMethodInfo[] }` con `PaymentMethodInfo = { "label": string, "detail": string }`: cómo paga la botica su plan (por ejemplo `{ "label": "Yape", "detail": "Titular y número" }`). Solo el administrador (`403 SIN_PERMISO` para un encargado, `401` sin sesión) y es una lectura, así que funciona con la cuenta en cualquier estado, también suspendida. Los datos **no viven en el repositorio ni en la base**: el operador los configura en el servidor con la variable de entorno `PLAN_PAYMENT_METHODS` (un arreglo JSON de `{label, detail}`; hasta 6, `label` de hasta 40 caracteres y `detail` de hasta 200). Si no está configurada o es inválida responde `{ "methods": [] }` y el front muestra "Pide a Digi!HME los datos para pagar.". Ajustes > Plan y facturación muestra esta lista ("Cómo pagar"), el historial de `GET /account/payments` ("Mis pagos") y, para una cuenta vencida con `renewsAt`, hasta qué día pagar (`renewsAt` + 7 días, `paymentOverdueMessage` en `account.ts`).
 
 `GET /platform/tenants/:code` → `TenantDetail`: el detalle de solo lectura de una botica para el soporte de Digi!HME (se abre desde el nombre de la botica en la lista). Mismo token de operador, sin `X-Botica`. `404 BOTICA_NO_ENCONTRADA` si el código no existe.
 
@@ -810,7 +852,7 @@ Pantalla `/consola` para el equipo de Digi!HME (el operador de la plataforma). *
 
 - `branches`: todos los locales; `closed` es lo contrario de `active` (un local desactivado conserva su historial). `staff`: cuentas con su nombre para mostrar, rol (`admin` o `encargado`) y último ingreso (`lastLoginAt`, `null` si nunca).
 - `activity`: ventas de los últimos 30 días y cuántos comprobantes de esos 30 días están aceptados, pendientes o rechazados por SUNAT (los anulados no cuentan). `lastSaleAt` es `null` si nunca vendió.
-- `history`: acciones de Digi!HME sobre esa botica (`botica_creada`, `plan_cambiado`, `prueba_extendida`, `cuenta_suspendida`, `cuenta_reactivada`), de la más reciente a la más antigua, máximo 20, con el motivo que dio el operador (`reason`).
+- `history`: acciones de Digi!HME sobre esa botica (`botica_creada`, `plan_cambiado`, `prueba_extendida`, `cuenta_suspendida`, `cuenta_reactivada`, `pago_registrado`), de la más reciente a la más antigua, máximo 20, con el motivo que dio el operador (`reason`).
 - **Privacidad:** el detalle nunca incluye DNI, nombres de clientes, PIN, ni las líneas de las ventas. Solo conteos, fechas, plan, nombres de locales y nombres y roles del personal.
 
 `GET /platform/metrics` → `PlatformMetrics`: el resumen de la plataforma para la parte de arriba de la consola, sobre **todas** las boticas. Mismo token de operador, sin `X-Botica`.

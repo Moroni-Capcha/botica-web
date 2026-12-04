@@ -1,16 +1,21 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { Ban, CalendarClock, CheckCircle2, Clock, TriangleAlert, type LucideIcon } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Ban, CalendarClock, CheckCircle2, Clock, Receipt, TriangleAlert, Wallet, type LucideIcon } from "lucide-react";
 import type { AccountStatus, TenantDetail } from "@/lib/api/types";
 import { errorMessage } from "@/lib/api";
-import { useTenant } from "@/lib/queries";
+import { usePlatformPayments, useTenant } from "@/lib/queries";
 import { STATUS_LABEL, limaDay } from "@/lib/domain/account";
-import { HISTORY_LABEL, accountDeadline, activityLabel, roleLabel } from "@/lib/domain/platform";
+import { HISTORY_LABEL, accountDeadline, activityLabel, requiresPaymentToReactivate, roleLabel } from "@/lib/domain/platform";
+import { PAYMENT_METHOD_LABEL } from "@/lib/domain/payments";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { dateShort, timeShort } from "@/lib/format";
+import { Empty } from "@/components/ui/empty";
+import { Pagination } from "@/components/ui/pagination";
+import { Table, td } from "@/components/ui/table";
+import { dateShort, soles, timeShort } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { RegisterPaymentDialog } from "./register-payment-dialog";
 
 const STATUS_VIEW: Record<AccountStatus, { badge: string; icon: LucideIcon }> = {
   active: { badge: "bg-success-bg text-success-fg", icon: CheckCircle2 },
@@ -86,6 +91,8 @@ function DetailBody({ d }: { d: TenantDetail }) {
         )}
       </div>
 
+      <PaymentsSection tenant={t} today={limaDay(now)} />
+
       <Section title={`Locales (${t.branches} activos)`}>
         <ul className="divide-y divide-line-soft rounded-xl border border-line">
           {d.branches.map((b) => (
@@ -150,5 +157,61 @@ function Stat({ label, value, tone }: { label: string; value: number; tone?: str
       <span className="block text-xs text-muted">{label}</span>
       <span className={cn("mt-0.5 block text-xl font-semibold tabular-nums", tone)}>{value}</span>
     </div>
+  );
+}
+
+/** Pagos de la suscripción de la botica (los más recientes primero) y el botón para registrar uno nuevo. */
+function PaymentsSection({ tenant, today }: { tenant: TenantDetail["tenant"]; today: string }) {
+  const [page, setPage] = useState(1);
+  const [registering, setRegistering] = useState(false);
+  const payments = usePlatformPayments(tenant.code, page);
+  const data = payments.data;
+
+  return (
+    <Section title="Pagos">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <Button size="sm" variant="primary" onClick={() => setRegistering(true)}>
+          <Wallet className="h-3.5 w-3.5" aria-hidden /> Registrar pago
+        </Button>
+        {requiresPaymentToReactivate(tenant, today) && <p className="min-w-0 flex-1 text-xs text-fg-2">Para reactivar esta cuenta, registra el pago de la renovación.</p>}
+      </div>
+      <div className="overflow-hidden rounded-xl border border-line">
+        {payments.error ? (
+          <div className="grid justify-items-start gap-3 p-3" role="alert">
+            <p className="text-sm text-danger-fg">{errorMessage(payments.error)}</p>
+            <Button size="sm" onClick={() => void payments.refetch()}>
+              Reintentar
+            </Button>
+          </div>
+        ) : !data ? (
+          <div className="h-16 animate-pulse bg-sunken" aria-busy="true" />
+        ) : data.items.length === 0 ? (
+          <Empty icon={Receipt} title="Aún no hay pagos registrados." compact />
+        ) : (
+          <div className={cn("transition-opacity", payments.isFetching && "opacity-60")}>
+            <Table minWidth={640} head={["Fecha de pago", "Periodo cubierto", "Método", { label: "Monto", align: "right" }, "Referencia", "Registrado por"]}>
+              {data.items.map((p) => (
+                <tr key={p.id}>
+                  <td className={cn(td, "whitespace-nowrap tabular-nums")}>{dateShort(p.paidOn)}</td>
+                  <td className={cn(td, "whitespace-nowrap text-xs tabular-nums text-fg-2")}>
+                    {dateShort(p.periodFrom)} al {dateShort(p.periodTo)}
+                    <span className="block text-muted">{p.months} {p.months === 1 ? "mes" : "meses"}</span>
+                  </td>
+                  <td className={td}>{PAYMENT_METHOD_LABEL[p.method]}</td>
+                  <td className={cn(td, "whitespace-nowrap text-right font-medium tabular-nums")}>{soles(p.amount)}</td>
+                  <td className={cn(td, "max-w-40 break-words text-xs text-fg-2")}>{p.reference ?? "—"}</td>
+                  <td className={cn(td, "text-xs text-fg-2")}>
+                    {p.registeredBy ?? "—"}
+                    {p.source !== "manual" && <span className="block text-muted">Origen: pasarela de pagos</span>}
+                  </td>
+                </tr>
+              ))}
+            </Table>
+          </div>
+        )}
+        {data && data.total > data.pageSize && <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPage={setPage} busy={payments.isFetching} noun="pagos" />}
+      </div>
+      {registering && <RegisterPaymentDialog tenant={tenant} onClose={() => setRegistering(false)} />}
+    </Section>
   );
 }

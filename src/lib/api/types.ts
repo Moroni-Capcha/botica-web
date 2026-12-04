@@ -61,7 +61,7 @@ export interface Account {
   status: AccountStatus;
   /** Último día de la prueba (solo en `trial`). */
   trialEndsAt?: string;
-  /** Próxima renovación (solo en `active`). */
+  /** Próxima renovación: último día cubierto por el pago (cuentas que pagan). Pasada la fecha empieza la gracia (ver `effectiveStatus`). */
   renewsAt?: string;
   /** Ids de módulo (los de `src/lib/nav.ts`) que incluye el plan. */
   modules: string[];
@@ -976,7 +976,7 @@ export type AuditAction =
   | "cuenta_creada" | "cuenta_editada"
   | "marca_manual" | "trabajador_creado" | "trabajador_editado"
   | "facturacion_configurada" | "botica_editada" | "reglas_editadas" | "local_creado" | "local_editado" | "local_desactivado" | "local_activado"
-  | "plan_cambiado" | "prueba_extendida" | "cuenta_suspendida" | "cuenta_reactivada" | "botica_creada";
+  | "plan_cambiado" | "prueba_extendida" | "cuenta_suspendida" | "cuenta_reactivada" | "botica_creada" | "pago_registrado";
 
 export type AuditEntity = "sesion" | "venta" | "comprobante" | "nota_credito" | "producto" | "lote" | "compra" | "traslado" | "caja" | "cuenta" | "local" | "botica" | "facturacion" | "reglas" | "plan" | "asistencia" | "trabajador";
 
@@ -1061,7 +1061,7 @@ export interface TenantPage extends Page<TenantSummary> {
 }
 
 /** Acciones de Digi!HME que aparecen en el historial de una botica. */
-export type TenantHistoryAction = "botica_creada" | "plan_cambiado" | "prueba_extendida" | "cuenta_suspendida" | "cuenta_reactivada";
+export type TenantHistoryAction = "botica_creada" | "plan_cambiado" | "prueba_extendida" | "cuenta_suspendida" | "cuenta_reactivada" | "pago_registrado";
 
 /** Detalle de solo lectura de una botica para el soporte. Nunca lleva DNI, nombres de clientes, PIN ni líneas de venta. */
 export interface TenantDetail {
@@ -1110,6 +1110,71 @@ export interface CreateTenantResult {
   tenant: TenantSummary;
   ownerEmail: string;
   temporaryPassword: string;
+}
+
+/* ------------------------------ Pagos de la suscripción ------------------------------ */
+
+/** Cómo paga la botica su suscripción (no confundir con `PaymentMethod`, el medio de pago de una venta). */
+export type SubscriptionPaymentMethod = "transferencia" | "yape" | "deposito" | "otro";
+/** `manual`: lo registró un operador de Digi!HME. `gateway`: lo registró una pasarela de pagos (futuro). */
+export type PaymentSource = "manual" | "gateway";
+
+/** Un pago de la suscripción de una botica. Nunca lleva números de cuenta ni de tarjeta. */
+export interface Payment {
+  id: string;
+  /** Solo en las respuestas de la consola. */
+  boticaCode?: string;
+  /** Meses que cubre, de 1 a 12. */
+  months: number;
+  method: SubscriptionPaymentMethod;
+  /** Soles con IGV, 2 decimales. */
+  amount: number;
+  /** Número de operación o nota (0 a 60 caracteres). */
+  reference?: string;
+  /** Día local YYYY-MM-DD en que se recibió el dinero. */
+  paidOn: string;
+  /** Primer día que cubre el pago (YYYY-MM-DD). */
+  periodFrom: string;
+  /** Hasta cuándo cubre (YYYY-MM-DD): es el `renewsAt` que quedó. */
+  periodTo: string;
+  source: PaymentSource;
+  /** Nombre del operador de Digi!HME. Solo en la consola y solo en `manual`. */
+  registeredBy?: string;
+  createdAt: string; // ISO
+}
+
+/** Una forma de pagar que la botica ve en Ajustes (la configura Digi!HME en el servidor). Texto libre, sin datos de clientes. */
+export interface PaymentMethodInfo {
+  /** Nombre corto: "Yape", "Transferencia". */
+  label: string;
+  /** Titular y número, o lo que la botica necesita para pagar. */
+  detail: string;
+}
+
+/** Cómo pagar: lista vacía si el servidor no la tiene configurada. */
+export interface PaymentInfo {
+  methods: PaymentMethodInfo[];
+}
+
+/** Lo que el operador registra al cobrar. */
+export interface PaymentInput {
+  months: number;
+  method: SubscriptionPaymentMethod;
+  amount: number;
+  reference?: string;
+  /** Día local en que se recibió el dinero; por defecto hoy. No puede ser futuro. */
+  paidOn?: string;
+  /**
+   * Clave de idempotencia (8 a 64 caracteres: letras, números, `-` y `_`). El front genera una por cada vez que abre el diálogo
+   * (`crypto.randomUUID()`). Repetir la misma clave en la misma botica devuelve el pago original sin registrar otro.
+   */
+  idempotencyKey: string;
+}
+
+/** Pago registrado y la botica ya renovada. */
+export interface RegisterPaymentResult {
+  payment: Payment;
+  tenant: TenantSummary;
 }
 
 /** Lo que Digi!HME puede hacer con una botica. Siempre lleva un motivo (queda en la auditoría de la botica). */
