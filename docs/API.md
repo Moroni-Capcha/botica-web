@@ -159,6 +159,11 @@ En el mock, el dueño de ejemplo es `dueno@botica-huanuco.pe` con contraseña `C
 
 `POST /auth/logout` → `204`
 
+`POST /auth/change-password` con `{ "currentPassword", "newPassword" }` → `204`. Cualquier sesión con correo y contraseña (el dueño `admin`) cambia su propia contraseña; es opcional, nunca se obliga (p. ej. tras entrar con la temporal que entrega la consola). Una cuenta de mostrador que solo usa PIN no tiene contraseña: `403 SIN_PERMISO`.
+- `400 CONTRASENA_ACTUAL_INCORRECTA` si la actual no coincide. Es `400` y **no** `401`: un `401` cierra la sesión en el front (ver `BACKEND.md` 8.1) y aquí el usuario solo se equivocó de contraseña.
+- `400 DATOS_INVALIDOS` si la nueva no cumple `checkNewPassword` (`src/lib/domain/auth.ts`: mínimo 8 caracteres, `passwordError`, y distinta de la actual). El `message` está en español claro.
+- Guarda solo el hash y nunca escribas ninguna de las dos contraseñas en registros ni en la auditoría. Auditoría: `contrasena_cambiada` (entidad `cuenta`, `after: { changed: true }`). Con la cuenta suspendida (solo lectura) responde `403 CUENTA_SUSPENDIDA`.
+
 ### Cuenta y plan
 
 `GET /account` (cualquier sesión, para que el aviso lo vea todo el personal) → `Account`:
@@ -714,7 +719,7 @@ Pantalla `Auditoría` (módulo `auditoria`, solo `admin`, incluido desde el Plan
 
 | Grupo | `action` |
 | --- | --- |
-| Acceso | `sesion_iniciada`, `sesion_fallida` |
+| Acceso | `sesion_iniciada`, `sesion_fallida`, `contrasena_cambiada` |
 | Ventas | `venta_registrada`, `comprobante_anulado`, `nota_credito_emitida`, `comprobante_reenviado`, `nota_credito_reenviada` |
 | Precios y catálogo | `producto_creado`, `producto_editado`, `precio_cambiado`, `costo_cambiado` |
 | Stock | `compra_registrada`, `baja_registrada`, `descuento_lote`, `traslado_enviado`, `traslado_pedido`, `traslado_despachado`, `traslado_recibido`, `traslado_anulado` |
@@ -769,7 +774,7 @@ Pantalla `/consola` para el equipo de Digi!HME (el operador de la plataforma). *
 - Mismas validaciones del registro (`POST /public/signup`) sin contraseña: nombre de la botica (3 a 40), nombre del dueño (mínimo 3), `code` (`isValidBoticaCode`), `email` (`isValidEmail`), `plan` (`PlanOffer.id`) y `reason` (5 a 200). `400 DATOS_INVALIDOS` con el mensaje en español; `409 CODIGO_EN_USO` y `409 CORREO_EN_USO` deben comprobarse sobre **todas** las boticas.
 - El servidor genera la contraseña temporal (`generateTemporaryPassword`, 12 caracteres con mayúsculas, minúsculas y números, sin 0/O/1/l/I) con un generador seguro y la devuelve **una sola vez**: guarda solo su hash, y no la escribas en la auditoría, en registros ni en la respuesta de ningún otro endpoint. Con ella el dueño entra por `POST /auth/owner-login`.
 - Crea la botica como el registro público (local "Principal", dueño `admin` sin PIN, primera configuración pendiente). Auditoría en esa botica: `botica_creada` (`userId: null`, `userName: "Digi!HME"`, `entity: "plan"`, `after: { plan, maxBranches, reason }`), nunca la contraseña.
-- Abierto para el backend: no existe un endpoint para cambiar la contraseña ni obligar el cambio en el primer ingreso; mientras no exista, el dueño sigue con la temporal.
+- El dueño puede cambiar la temporal cuando quiera con `POST /auth/change-password` (ver "Sesión"); el cambio es opcional, no se obliga en el primer ingreso.
 
 `PATCH /platform/tenants/:code` con una `TenantAction` → `TenantSummary` actualizado. Todas llevan `reason` (5 a 200 caracteres, `400 DATOS_INVALIDOS`), que el backend guarda en la auditoría de esa botica (entrada con `userId: null`, `userName: "Digi!HME"`, `entity: "plan"` y el motivo en `after.reason`):
 

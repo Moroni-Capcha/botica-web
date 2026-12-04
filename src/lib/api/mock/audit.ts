@@ -139,6 +139,9 @@ export const AUDIT_RULES: { [K in keyof ApiClient]?: Rule<K, any> } = {
     ok: ({ result }) => ({ action: "sesion_iniciada", entity: "sesion", entityId: result.user.id, entityLabel: result.user.name, after: { via: "correo" }, actor: sessionActor(result.user) }),
     fail: ({ args }) => ({ action: "sesion_fallida", entity: "sesion", entityId: null, entityLabel: "Ingreso del dueño", after: { via: "correo", email: maskEmail(args[0]) }, actor: UNKNOWN_ACTOR }),
   }),
+  changePassword: rule<"changePassword">({
+    ok: () => ({ action: "contrasena_cambiada", entity: "cuenta", entityId: null, entityLabel: "Contraseña", after: { changed: true } }),
+  }),
 
   /* Ventas y comprobantes */
   createSale: rule<"createSale">({ ok: ({ result }) => saleDraft(result) }),

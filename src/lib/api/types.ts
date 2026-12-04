@@ -77,6 +77,12 @@ export interface PlanOffer {
   modules: string[];
 }
 
+/** Cambio de contraseña del propio usuario (`POST /auth/change-password`). Nunca se registra ni se audita su valor. */
+export interface ChangePasswordInput {
+  currentPassword: string;
+  newPassword: string;
+}
+
 export interface SignUpInput {
   boticaName: string;
   /** Código de la botica: minúsculas, números y guiones. */
@@ -961,7 +967,7 @@ export interface CustomersQuery extends PageQuery {
 /* ------------------------------ Auditoría ------------------------------ */
 
 export type AuditAction =
-  | "sesion_iniciada" | "sesion_fallida"
+  | "sesion_iniciada" | "sesion_fallida" | "contrasena_cambiada"
   | "venta_registrada" | "comprobante_anulado" | "nota_credito_emitida" | "comprobante_reenviado" | "nota_credito_reenviada"
   | "producto_creado" | "producto_editado" | "precio_cambiado" | "costo_cambiado"
   | "compra_registrada" | "baja_registrada" | "descuento_lote"

@@ -255,6 +255,7 @@ Leyenda de **Fase** (sección 6): **F0**–**F2** = obligatorio para arrancar; *
 | POST | `/auth/owner-login` | público | Ingreso del dueño con correo y contraseña | Públicos | F0 |
 | GET | `/auth/me` | todos | Usuario de la sesión | Sesión | F0 |
 | POST | `/auth/logout` | todos | Cierra sesión (`204`) | Sesión | F0 |
+| POST | `/auth/change-password` | admin (con correo y contraseña) | El dueño cambia su propia contraseña (`204`); `400 CONTRASENA_ACTUAL_INCORRECTA` (no 401) | Sesión | F0 |
 
 ### 5.2 Cuenta, plan, registro y configuración inicial
 

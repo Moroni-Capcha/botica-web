@@ -5,7 +5,7 @@
  * Las pantallas solo conocen esta interfaz.
  */
 import type {
-  Account, BoticaPublic, PlanOffer, SignUpInput, Setup, SetupStep, BillingSettings, BillingSettingsRequest, Branch, CashCloseRequest, CashClosing, CashMovement, CashMovementRequest, CashSession, CashSummary, Customer, ExpiryThresholds, Kardex, Lot, Pharmacy, Product, ProductInput, ProductVelocity, Purchase, PurchaseRequest, PurchasingSettings, Sale, SaleRequest, Session,
+  Account, BoticaPublic, PlanOffer, SignUpInput, ChangePasswordInput, Setup, SetupStep, BillingSettings, BillingSettingsRequest, Branch, CashCloseRequest, CashClosing, CashMovement, CashMovementRequest, CashSession, CashSummary, Customer, ExpiryThresholds, Kardex, Lot, Pharmacy, Product, ProductInput, ProductVelocity, Purchase, PurchaseRequest, PurchasingSettings, Sale, SaleRequest, Session,
   Dashboard, SalesReportLine, AttendanceMark, ContactRequest, CustomerInput, CustomerPurchase, CustomerSummary, RefillInfo, AttendanceSettings, ClockRequest, KioskWorker, ManualMarkRequest, Worker, WorkerInput,
   AccountInput, BranchCreateInput, BranchCreated, Plan, BranchInput, BranchSeries, RulesInput, StaffAccount,
   StaffSummary, Supplier, SupplierInput, Transfer, TransferAskRequest, TransferSendRequest, User, BranchId, WriteOffRequest,
@@ -61,6 +61,11 @@ export interface ApiClient {
   /* Sesión */
   me(): Promise<User>;
   logout(): Promise<void>;
+  /**
+   * El dueño (o cualquier sesión con correo y contraseña) cambia su propia contraseña.
+   * CONTRASENA_ACTUAL_INCORRECTA (400, no 401: un 401 cierra la sesión) o DATOS_INVALIDOS (400).
+   */
+  changePassword(input: ChangePasswordInput): Promise<void>;
   /** Estado de la cuenta y módulos del plan. Lo puede leer cualquier sesión (el aviso se muestra a todos). */
   getAccount(): Promise<Account>;
 

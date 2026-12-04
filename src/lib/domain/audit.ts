@@ -12,7 +12,7 @@ export const AUDIT_MAX_DAYS = 370;
 export const ACTION_GROUPS: { id: string; label: string; actions: { id: AuditAction; label: string }[] }[] = [
   {
     id: "acceso", label: "Acceso",
-    actions: [{ id: "sesion_iniciada", label: "Ingresó al sistema" }, { id: "sesion_fallida", label: "Intento de ingreso fallido" }],
+    actions: [{ id: "sesion_iniciada", label: "Ingresó al sistema" }, { id: "sesion_fallida", label: "Intento de ingreso fallido" }, { id: "contrasena_cambiada", label: "Cambió su contraseña" }],
   },
   {
     id: "ventas", label: "Ventas y comprobantes",

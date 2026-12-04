@@ -26,7 +26,7 @@ import { allowedMarks, scheduleError, MARK_LABEL } from "@/lib/domain/attendance
 import { byRecentPurchase, matchesCustomer, pointsFor, validateCustomer } from "@/lib/domain/customers";
 import { closeDifference, countDenominations, expectedCash, movementError, movementTotals, paymentTotals } from "@/lib/domain/cash";
 import { ALL_MODULES, effectiveStatus, isReadOnly, limaDay } from "@/lib/domain/account";
-import { isValidBoticaCode, isValidEmail, normalizeBoticaCode, normalizeEmail, passwordError } from "@/lib/domain/auth";
+import { checkNewPassword, isValidBoticaCode, isValidEmail, normalizeBoticaCode, normalizeEmail, passwordError } from "@/lib/domain/auth";
 import { findPlan, listPlanOffers, TRIAL_DAYS } from "@/lib/domain/plans";
 import { isSetupStep, normalizeDone, SETUP_STEPS } from "@/lib/domain/onboarding";
 import { accountErrors, accountGuard, branchErrors, branchSlug, deactivateBlockers, planUsage, hasErrors, normalizePharmacy, pharmacyErrors, rulesErrors } from "@/lib/domain/settings";
@@ -1282,6 +1282,16 @@ export function createMockClient(): ApiClient {
         delete get().sessions[token];
         commit();
       }
+    },
+    async changePassword({ currentPassword, newPassword }) {
+      await wait(260);
+      const u = currentUser();
+      if (!u.email || u.password === undefined) return fail("SIN_PERMISO", "Tu cuenta ingresa solo con PIN: no tiene contraseña.", 403);
+      if (u.password !== currentPassword) return fail("CONTRASENA_ACTUAL_INCORRECTA", "La contraseña actual no es correcta.");
+      const invalid = checkNewPassword(currentPassword, newPassword);
+      if (invalid) return fail("DATOS_INVALIDOS", invalid);
+      u.password = newPassword;
+      commit();
     },
 
     async getSalesReport({ from, to, branchId }) {
