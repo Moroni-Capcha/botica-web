@@ -1,0 +1,16 @@
+node_modules
+.next
+.git
+.gitignore
+.env
+.env.*
+odd
+docs
+coverage
+e2e
+test-results
+playwright-report
+*.log
+*.tsbuildinfo
+Dockerfile
+.dockerignore
