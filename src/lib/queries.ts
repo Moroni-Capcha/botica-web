@@ -6,7 +6,7 @@ import { effectiveStatus, hasModule, isReadOnly, limaDay } from "@/lib/domain/ac
 import type { SetupStep, ClockRequest, ContactRequest, CustomerInput, ManualMarkRequest, WorkerInput } from "@/lib/api";
 import type { CreditNote, CreditNoteRequest, Voucher, VoidRequest } from "@/lib/api";
 import type { BranchId, CashCloseRequest, CashMovementRequest, Lot, Product, ProductInput, PurchaseRequest, SaleRequest, Supplier, SupplierInput, Transfer, TransferAskRequest, TransferSendRequest, WriteOffRequest } from "@/lib/api";
-import type { AuditQuery, ChangePasswordInput, CreateTenantInput, TenantAction, TenantsQuery } from "@/lib/api";
+import type { AuditQuery, ChangePasswordInput, CreateTenantInput, PaymentInput, TenantAction, TenantsQuery } from "@/lib/api";
 import type { BillingSettingsRequest } from "@/lib/api";
 import type { NewCustomer, AccountInput, BranchCreateInput, BranchInput, Pharmacy, RulesInput, PublicConfig } from "@/lib/api";
 
@@ -45,6 +45,7 @@ export const qk = {
   creditNotes: (from: string, to: string, branchId: BranchId | null) => ["credit-notes", from, to, branchId] as const,
   platformMetrics: ["platform-metrics"] as const,
   tenant: (code: string) => ["platform-tenant", code] as const,
+  tenantPayments: (code: string, page: number) => ["platform-payments", code, page] as const,
   tenants: (q: TenantsQuery) => ["platform-tenants", q.q ?? "", q.status ?? null, q.page ?? 1, q.pageSize ?? null] as const,
   audit: (q: AuditQuery) => ["audit", q.from, q.to, q.userId ?? null, q.action ?? null, q.entity ?? null, q.page ?? 1, q.pageSize ?? null] as const,
 };
@@ -474,6 +475,24 @@ export function useUpdateTenant() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["platform-tenants"] });
       void qc.invalidateQueries({ queryKey: ["platform-tenant"] });
+      void qc.invalidateQueries({ queryKey: qk.platformMetrics });
+    },
+  });
+}
+
+/** Pagos de la suscripción de una botica, del más reciente al más antiguo (consola interna), por páginas. */
+export const usePlatformPayments = (code: string | null, page = 1) =>
+  useQuery({ queryKey: qk.tenantPayments(code ?? "", page), queryFn: () => platformApi.listPayments(code ?? "", { page }), enabled: !!code, staleTime: 15_000, placeholderData: (prev) => prev });
+
+/** Registra un pago: renueva la cuenta, así que refresca el detalle, la lista, las métricas y los pagos. */
+export function useRegisterPayment(code: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: PaymentInput) => platformApi.registerPayment(code, input),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["platform-tenants"] });
+      void qc.invalidateQueries({ queryKey: ["platform-tenant"] });
+      void qc.invalidateQueries({ queryKey: ["platform-payments"] });
       void qc.invalidateQueries({ queryKey: qk.platformMetrics });
     },
   });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PaymentInput } from "@/lib/api/types";
-import { checkPaymentInput, sortPayments, suggestedAmount } from "./payments";
+import { checkPaymentInput, initialPaymentForm, parseAmount, paymentFormError, paymentFormInput, sortPayments, suggestedAmount, withPaymentMonths } from "./payments";
 
 const today = "2026-12-04";
 const ok: PaymentInput = { months: 3, method: "yape", amount: 389.4, idempotencyKey: "3f6c1a52-8d0e-4c0b" };
@@ -83,5 +83,42 @@ describe("orden de los pagos", () => {
     const list = [p("p1", "2026-10-04", "2026-10-04T10:00:00.000Z"), p("p3", "2026-12-04", "2026-12-04T09:00:00.000Z"), p("p2", "2026-11-04", "2026-11-04T10:00:00.000Z"), p("p4", "2026-12-04", "2026-12-04T11:00:00.000Z")];
     expect(sortPayments(list).map((x) => x.id)).toEqual(["p4", "p3", "p2", "p1"]);
     expect(list[0]!.id).toBe("p1"); // no modifica la lista original
+  });
+});
+
+describe("formulario de pago de la consola", () => {
+  const TODAY = "2026-12-04";
+  const KEY = "abcdefgh-1234";
+
+  it("empieza con 1 mes y el monto sugerido con IGV", () => {
+    expect(initialPaymentForm(59, TODAY)).toEqual({ months: 1, method: "transferencia", amount: "59.00", amountEdited: false, reference: "", paidOn: TODAY });
+    expect(initialPaymentForm(undefined, TODAY).amount).toBe("");
+  });
+
+  it("recalcula el monto al cambiar los meses hasta que el operador lo edita", () => {
+    const f = withPaymentMonths(initialPaymentForm(129.8, TODAY), 3, 129.8);
+    expect(f).toMatchObject({ months: 3, amount: "389.40" });
+    const edited = { ...f, amount: "350", amountEdited: true };
+    expect(withPaymentMonths(edited, 6, 129.8)).toMatchObject({ months: 6, amount: "350" });
+  });
+
+  it("lee el monto con coma o punto y rechaza lo ilegible", () => {
+    expect(parseAmount("59,00")).toBe(59);
+    expect(parseAmount(" 1 234.5 ")).toBe(1234.5);
+    for (const bad of ["", "abc", "-5", "1.2.3"]) expect(parseAmount(bad)).toBeNaN();
+  });
+
+  it("arma el pago con la clave y omite la referencia vacía", () => {
+    const f = { ...initialPaymentForm(59, TODAY), reference: "  " };
+    expect(paymentFormInput(f, KEY)).toEqual({ months: 1, method: "transferencia", amount: 59, paidOn: TODAY, idempotencyKey: KEY });
+    expect(paymentFormInput({ ...f, reference: "OP 123" }, KEY).reference).toBe("OP 123");
+  });
+
+  it("devuelve el primer problema en español", () => {
+    const f = initialPaymentForm(59, TODAY);
+    expect(paymentFormError(f, KEY, TODAY)).toBeNull();
+    expect(paymentFormError({ ...f, amount: "" }, KEY, TODAY)).toBe("Escribe un monto mayor que cero.");
+    expect(paymentFormError({ ...f, paidOn: "2026-12-05" }, KEY, TODAY)).toBe("La fecha del pago no puede ser futura.");
+    expect(paymentFormError({ ...f, reference: "1234 5678 9012 3456" }, KEY, TODAY)).toMatch(/números de cuenta/);
   });
 });

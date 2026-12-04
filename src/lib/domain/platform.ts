@@ -142,6 +142,9 @@ export function tenantActions(t: Pick<TenantSummary, "status" | "trialEndsAt" | 
   };
 }
 
+/** Cuenta suspendida cuya renovación ya pasó: la consola no ofrece "Reactivar" sino registrar el pago (el servidor respondería `PAGO_REQUERIDO`). */
+export const requiresPaymentToReactivate = (t: Pick<TenantSummary, "status" | "renewsAt">, today: string): boolean => t.status === "suspended" && needsPaymentToReactivate(t, today);
+
 export const ACTION_TITLE: Record<TenantAction["action"], string> = {
   change_plan: "Cambiar de plan",
   extend_trial: "Extender la prueba",
@@ -190,6 +193,8 @@ export function accountDeadline(t: Pick<TenantSummary, "status" | "trialEndsAt" 
     return d === -1 ? "Prueba vencida ayer" : `Prueba vencida hace ${-d} días`;
   }
   if (t.renewsAt && t.status === "active") return `Renueva el ${t.renewsAt}`;
+  // Vencida o suspendida por falta de pago (sin fecha de prueba): "Venció el ...". Una suspendida a mano con renovación futura no lleva texto.
+  if (t.renewsAt && (t.status === "overdue" || (t.status === "suspended" && t.renewsAt < today))) return `Venció el ${t.renewsAt}`;
   return "";
 }
 

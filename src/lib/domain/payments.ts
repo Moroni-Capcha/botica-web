@@ -51,3 +51,45 @@ export function checkPaymentInput(input: PaymentInput, today: string): PaymentCh
 /** Del más reciente al más antiguo: por día de pago y, a igual día, por el momento en que se registró (y su id, para un orden estable). */
 export const sortPayments = <T extends Pick<Payment, "paidOn" | "createdAt" | "id">>(list: readonly T[]): T[] =>
   [...list].sort((a, b) => b.paidOn.localeCompare(a.paidOn) || b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id, "en", { numeric: true }));
+
+/* ------------------------------ Formulario "Registrar pago" (consola) ------------------------------ */
+
+/** Lo que el operador ve y edita en el diálogo. El monto es texto para poder escribirlo con calma. */
+export interface PaymentFormState {
+  months: number;
+  method: SubscriptionPaymentMethod;
+  amount: string;
+  /** Una vez que el operador toca el monto, ya no se recalcula al cambiar los meses. */
+  amountEdited: boolean;
+  reference: string;
+  paidOn: string;
+}
+
+const amountText = (price: number | undefined, months: number): string => (price === undefined ? "" : suggestedAmount(price, months).toFixed(2));
+
+/** Formulario inicial: 1 mes, transferencia, monto sugerido (si se conoce el precio del plan con IGV) y pagado hoy. */
+export const initialPaymentForm = (priceMonthlyWithIgv: number | undefined, today: string): PaymentFormState => ({
+  months: PAYMENT_MIN_MONTHS, method: "transferencia", amount: amountText(priceMonthlyWithIgv, PAYMENT_MIN_MONTHS), amountEdited: false, reference: "", paidOn: today,
+});
+
+/** Cambia los meses; el monto se recalcula salvo que el operador ya lo haya editado. */
+export const withPaymentMonths = (form: PaymentFormState, months: number, priceMonthlyWithIgv: number | undefined): PaymentFormState => ({
+  ...form, months, amount: form.amountEdited ? form.amount : amountText(priceMonthlyWithIgv, months),
+});
+
+/** Monto escrito a número: acepta coma o punto decimal. Vacío o ilegible da NaN (la validación lo rechaza). */
+export function parseAmount(text: string): number {
+  const t = text.trim().replace(/\s/g, "").replace(",", ".");
+  return /^\d+(\.\d+)?$/.test(t) ? Number(t) : Number.NaN;
+}
+
+export const paymentFormInput = (form: PaymentFormState, idempotencyKey: string): PaymentInput => ({
+  months: form.months, method: form.method, amount: parseAmount(form.amount), paidOn: form.paidOn, idempotencyKey,
+  ...(form.reference.trim() ? { reference: form.reference } : {}),
+});
+
+/** Primer problema del formulario en español, o `null` si se puede enviar. */
+export function paymentFormError(form: PaymentFormState, idempotencyKey: string, today: string): string | null {
+  const check = checkPaymentInput(paymentFormInput(form, idempotencyKey), today);
+  return check.ok ? null : check.message;
+}

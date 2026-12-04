@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Account, CreateTenantInput, TenantAction, TenantSummary } from "@/lib/api/types";
 import { ALL_MODULES } from "./account";
 import { findPlan } from "./plans";
-import { MAX_TRIAL_EXTENSION_DAYS, accountDeadline, activityLabel, addDays, applyTenantAction, countTenants, filterTenants, reasonError, tenantActions, tenantActivity, tenantHistory, roleLabel, HISTORY_LABEL, type TenantState } from "./platform";
+import { MAX_TRIAL_EXTENSION_DAYS, requiresPaymentToReactivate, accountDeadline, activityLabel, addDays, applyTenantAction, countTenants, filterTenants, reasonError, tenantActions, tenantActivity, tenantHistory, roleLabel, HISTORY_LABEL, type TenantState } from "./platform";
 import { checkNewTenant, generateTemporaryPassword } from "./platform";
 import { INACTIVE_DAYS, addMonths, buildPlatformMetrics, inactiveTenants, limaMonth, monthlyRecurringRevenue, newTenantsByMonth, trialsEndingSoon } from "./platform";
 
@@ -142,6 +142,13 @@ describe("consola · lista", () => {
     expect(tenantActions({ status: "suspended", renewsAt: "2026-11-01" }, "2026-11-02")).toMatchObject({ suspend: false, reactivate: false });
   });
 
+  it("pide el pago en vez de reactivar cuando la renovación ya pasó", () => {
+    expect(requiresPaymentToReactivate({ status: "suspended", renewsAt: "2026-11-01" }, "2026-11-02")).toBe(true);
+    expect(requiresPaymentToReactivate({ status: "suspended", renewsAt: "2026-11-02" }, "2026-11-02")).toBe(false);
+    expect(requiresPaymentToReactivate({ status: "suspended" }, "2026-11-02")).toBe(false);
+    expect(requiresPaymentToReactivate({ status: "overdue", renewsAt: "2026-11-01" }, "2026-11-02")).toBe(false);
+  });
+
   it("describe la última actividad en español", () => {
     const now = Date.parse("2026-11-02T12:00:00Z");
     const ago = (ms: number) => new Date(now - ms).toISOString();
@@ -161,6 +168,10 @@ describe("consola · lista", () => {
     expect(accountDeadline({ status: "overdue", trialEndsAt: "2026-10-31" }, TODAY)).toBe("Prueba vencida hace 2 días");
     expect(accountDeadline({ status: "active", renewsAt: "2026-12-01" }, TODAY)).toBe("Renueva el 2026-12-01");
     expect(accountDeadline({ status: "suspended" }, TODAY)).toBe("");
+    expect(accountDeadline({ status: "overdue", renewsAt: "2026-10-30" }, TODAY)).toBe("Venció el 2026-10-30");
+    expect(accountDeadline({ status: "suspended", renewsAt: "2026-10-20" }, TODAY)).toBe("Venció el 2026-10-20");
+    expect(accountDeadline({ status: "suspended", renewsAt: "2026-12-20" }, TODAY)).toBe("");
+    expect(accountDeadline({ status: "overdue", trialEndsAt: "2026-10-31", renewsAt: "2026-10-30" }, TODAY)).toBe("Prueba vencida hace 2 días");
   });
 });
 

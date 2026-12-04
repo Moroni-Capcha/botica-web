@@ -1,12 +1,12 @@
 "use client";
 
 import { useDeferredValue, useMemo, useState } from "react";
-import { Ban, CalendarPlus, LogOut, RefreshCw, Repeat, Plus, Search, ShieldCheck, TriangleAlert, Building2 } from "lucide-react";
+import { Ban, CalendarPlus, Wallet, LogOut, RefreshCw, Repeat, Plus, Search, ShieldCheck, TriangleAlert, Building2 } from "lucide-react";
 import type { AccountStatus, PlatformSession, TenantAction, TenantSummary } from "@/lib/api/types";
 import { apiMode, errorMessage, platformApi } from "@/lib/api";
 import { useTenants } from "@/lib/queries";
 import { STATUS_LABEL, limaDay } from "@/lib/domain/account";
-import { accountDeadline, activityLabel, tenantActions } from "@/lib/domain/platform";
+import { accountDeadline, activityLabel, requiresPaymentToReactivate, tenantActions } from "@/lib/domain/platform";
 import { DEFAULT_PAGE_SIZE } from "@/lib/domain/pagination";
 import { DIGIHME, DigiHmeLogo } from "@/components/brand-mark";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,7 @@ import { ThemeSwitch } from "@/components/theme-toggle";
 import { CreateTenantDialog } from "./create-tenant-dialog";
 import { MetricsPanel } from "./metrics-panel";
 import { TenantActionDialog } from "./tenant-action-dialog";
+import { RegisterPaymentDialog } from "./register-payment-dialog";
 import { TenantDetailDialog } from "./tenant-detail-dialog";
 
 const STATUS_STYLE: Record<AccountStatus, { badge: string; card: string }> = {
@@ -40,6 +41,7 @@ export function ConsoleScreen({ session, onLogout }: { session: PlatformSession;
   const [page, setPage] = useState(1);
   const [creating, setCreating] = useState(false);
   const [detail, setDetail] = useState<TenantSummary | null>(null);
+  const [paying, setPaying] = useState<TenantSummary | null>(null);
   const [dialog, setDialog] = useState<{ tenant: TenantSummary; kind: TenantAction["action"] } | null>(null);
 
   const query = useMemo(() => ({ page, pageSize: DEFAULT_PAGE_SIZE, ...(q ? { q } : {}), ...(status ? { status } : {}) }), [page, q, status]);
@@ -162,6 +164,7 @@ export function ConsoleScreen({ session, onLogout }: { session: PlatformSession;
                       <td className={td}>
                         <span className={cn("inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold", STATUS_STYLE[t.status].badge)}>{STATUS_LABEL[t.status]}</span>
                         {deadline && <span className="mt-0.5 block text-[11px] text-muted">{deadline}</span>}
+                        {requiresPaymentToReactivate(t, today) && <span className="mt-0.5 block max-w-48 text-[11px] text-fg-2">Para reactivar esta cuenta, registra el pago de la renovación.</span>}
                       </td>
                       <td className={cn(td, "whitespace-nowrap text-xs tabular-nums text-fg-2")}>{dateShort(t.createdAt)}</td>
                       <td className={cn(td, "whitespace-nowrap text-xs text-fg-2")} title={t.lastActivityAt ?? undefined}>
@@ -188,6 +191,11 @@ export function ConsoleScreen({ session, onLogout }: { session: PlatformSession;
                               <Ban className="h-3.5 w-3.5" /> Suspender
                             </Button>
                           )}
+                          {requiresPaymentToReactivate(t, today) && (
+                            <Button size="sm" variant="primary" onClick={() => setPaying(t)}>
+                              <Wallet className="h-3.5 w-3.5" /> Registrar pago
+                            </Button>
+                          )}
                           {can.reactivate && (
                             <Button size="sm" variant="primary" onClick={() => setDialog({ tenant: t, kind: "reactivate" })}>
                               Reactivar
@@ -207,6 +215,7 @@ export function ConsoleScreen({ session, onLogout }: { session: PlatformSession;
 
       {creating && <CreateTenantDialog onClose={() => setCreating(false)} />}
       {detail && <TenantDetailDialog code={detail.code} name={detail.name} onClose={() => setDetail(null)} />}
+      {paying && <RegisterPaymentDialog tenant={paying} onClose={() => setPaying(null)} />}
       {dialog && <TenantActionDialog tenant={dialog.tenant} kind={dialog.kind} onClose={() => setDialog(null)} />}
     </div>
   );
