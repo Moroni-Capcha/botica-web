@@ -7,14 +7,14 @@
 import type { PlatformClient } from "../contract";
 import { ApiError } from "../errors";
 import { platformTokenStore } from "../token";
-import type { AuditAction, AuditFields, PlatformOperator, PlatformSession, TenantAction, TenantSummary } from "../types";
+import type { AuditAction, AuditFields, CreateTenantResult, PlatformOperator, PlatformSession, TenantAction, TenantSummary } from "../types";
 import { limaDay } from "@/lib/domain/account";
 import { isValidEmail, normalizeEmail } from "@/lib/domain/auth";
-import { applyTenantAction, buildPlatformMetrics, countTenants, filterTenants, tenantActivity, tenantHistory, tenantStatus } from "@/lib/domain/platform";
+import { applyTenantAction, buildPlatformMetrics, checkNewTenant, countTenants, generateTemporaryPassword, filterTenants, tenantActivity, tenantHistory, tenantStatus } from "@/lib/domain/platform";
 import { paginate } from "@/lib/domain/pagination";
 import { PLAN_CATALOG } from "@/lib/domain/plans";
 import { PLATFORM_ACTOR, appendAudit } from "./audit";
-import { commitTenantDb, knownTenantCodes, tenantDb, type MockDb } from "./client";
+import { commitTenantDb, createTenantDb, emailInUse, knownTenantCodes, tenantDb, type MockDb } from "./client";
 
 export const MOCK_OPERATOR: PlatformOperator & { password: string } = { id: "op1", name: "Soporte Digi!HME", email: "soporte@digi-hme.pe", password: "Consola2026!" };
 
@@ -104,6 +104,23 @@ export function createMockPlatformClient(): PlatformClient {
       requireOperator();
       const now = Date.now();
       return buildPlatformMetrics(allTenants(limaDay(now)), now);
+    },
+    async createTenant(input) {
+      await wait(400);
+      requireOperator();
+      const check = checkNewTenant(input);
+      if (!check.ok) return fail(check.code, check.message, check.status);
+      const { code, email, reason } = check.input;
+      if (tenantDb(code)) return fail("CODIGO_EN_USO", "Ese código ya lo usa otra botica. Prueba con otro.", 409);
+      if (emailInUse(email)) return fail("CORREO_EN_USO", "Ese correo ya es dueño de otra botica.", 409);
+      const now = Date.now();
+      // El servidor real guarda solo un hash. El mock necesita la clave tal cual para validar el ingreso del dueño; no va a la auditoría ni a ningún registro.
+      const temporaryPassword = generateTemporaryPassword((max) => crypto.getRandomValues(new Uint32Array(1))[0]! % max);
+      const db = createTenantDb({ ...check.input, password: temporaryPassword }, now);
+      appendAudit(db.audit, { action: "botica_creada", entity: "plan", entityId: null, entityLabel: db.plan.name, after: { plan: db.plan.name, maxBranches: db.plan.maxBranches, reason } }, PLATFORM_ACTOR, now);
+      commitTenantDb(db);
+      const result: CreateTenantResult = { tenant: summarize(db, limaDay(now)), ownerEmail: email, temporaryPassword };
+      return result;
     },
     async updateTenant(code, input) {
       await wait(260);

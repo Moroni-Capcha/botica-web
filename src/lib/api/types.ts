@@ -970,7 +970,7 @@ export type AuditAction =
   | "cuenta_creada" | "cuenta_editada"
   | "marca_manual" | "trabajador_creado" | "trabajador_editado"
   | "facturacion_configurada" | "botica_editada" | "reglas_editadas" | "local_creado" | "local_editado" | "local_desactivado" | "local_activado"
-  | "plan_cambiado" | "prueba_extendida" | "cuenta_suspendida" | "cuenta_reactivada";
+  | "plan_cambiado" | "prueba_extendida" | "cuenta_suspendida" | "cuenta_reactivada" | "botica_creada";
 
 export type AuditEntity = "sesion" | "venta" | "comprobante" | "nota_credito" | "producto" | "lote" | "compra" | "traslado" | "caja" | "cuenta" | "local" | "botica" | "facturacion" | "reglas" | "plan" | "asistencia" | "trabajador";
 
@@ -1055,7 +1055,7 @@ export interface TenantPage extends Page<TenantSummary> {
 }
 
 /** Acciones de Digi!HME que aparecen en el historial de una botica. */
-export type TenantHistoryAction = "plan_cambiado" | "prueba_extendida" | "cuenta_suspendida" | "cuenta_reactivada";
+export type TenantHistoryAction = "botica_creada" | "plan_cambiado" | "prueba_extendida" | "cuenta_suspendida" | "cuenta_reactivada";
 
 /** Detalle de solo lectura de una botica para el soporte. Nunca lleva DNI, nombres de clientes, PIN ni líneas de venta. */
 export interface TenantDetail {
@@ -1084,6 +1084,26 @@ export interface PlatformMetrics {
   trialsEndingSoon: TenantSummary[];
   /** Lo que pagan por mes las boticas activas, según su plan. */
   monthlyRecurringRevenue: { withIgv: number; withoutIgv: number };
+}
+
+/** Alta de una botica desde la consola. Sin contraseña: la genera el servidor. */
+export interface CreateTenantInput {
+  boticaName: string;
+  /** Código de la botica: minúsculas, números y guiones. */
+  code: string;
+  ownerName: string;
+  email: string;
+  /** `PlanOffer.id` */
+  plan: string;
+  /** Por qué se da de alta (5 a 200 caracteres); queda en la auditoría de la botica. */
+  reason: string;
+}
+
+/** Botica creada y los datos de ingreso del dueño. `temporaryPassword` llega una sola vez y no se puede volver a consultar. */
+export interface CreateTenantResult {
+  tenant: TenantSummary;
+  ownerEmail: string;
+  temporaryPassword: string;
 }
 
 /** Lo que Digi!HME puede hacer con una botica. Siempre lleva un motivo (queda en la auditoría de la botica). */

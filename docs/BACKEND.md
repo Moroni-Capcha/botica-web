@@ -26,7 +26,7 @@ Para quien construye el backend (Node, Nest o Express). No necesitas haber visto
 - El primer cliente es Botica Huánuco; sus datos son los de prueba.
 - El **front ya está terminado** (Next.js 15 + React 19). Hoy corre contra una API simulada en el navegador (el *mock*) que cumple el mismo contrato.
 - Tu trabajo: implementar el contrato de [`API.md`](API.md). Cuando un endpoint real esté listo, el front lo usa **sin cambios**.
-- Son **77 endpoints** (sección 5), agrupados en 14 bloques. No hay que hacerlos todos a la vez: la sección 6 dice el orden.
+- Son **78 endpoints** (sección 5), agrupados en 14 bloques. No hay que hacerlos todos a la vez: la sección 6 dice el orden.
 - Stack del front, por si lo necesitas: TanStack Query, Zustand, Tailwind. Todo el texto de la interfaz va en español del Perú.
 - Reglas de negocio puras (FEFO, IGV, notas de crédito, caja…) están escritas **y probadas** en `src/lib/domain/`. Tradúcelas tal cual.
 
@@ -374,6 +374,7 @@ Leyenda de **Fase** (sección 6): **F0**–**F2** = obligatorio para arrancar; *
 | POST | `/platform/login` | público | Ingreso del operador con correo y contraseña | Consola interna | F5 |
 | POST | `/platform/logout` | operador | Cierra sesión (`204`) | Consola interna | F5 |
 | GET | `/platform/tenants?q=&status=&page=&pageSize=` | operador | Boticas por páginas, con `counts` por estado | Consola interna | F5 |
+| POST | `/platform/tenants` | operador | Crea una botica en prueba con su dueño; devuelve una contraseña temporal una sola vez (guardar solo el hash). `CODIGO_EN_USO`, `CORREO_EN_USO` | Consola interna | F5 |
 | PATCH | `/platform/tenants/:code` | operador | `change_plan`, `extend_trial`, `suspend`, `reactivate` (con motivo) | Consola interna | F5 |
 
 ### 5.14 Ajustes (todo `admin`)
@@ -391,7 +392,7 @@ Leyenda de **Fase** (sección 6): **F0**–**F2** = obligatorio para arrancar; *
 | POST | `/settings/accounts` | Crea cuenta | Ajustes | F5 |
 | PUT | `/settings/accounts/:id` | Edita cuenta (rol, local, PIN, estado) | Ajustes | F5 |
 
-**Total: 77 endpoints** (7 + 5 + 9 + 5 + 6 + 2 + 6 + 7 + 6 + 7 + 2 + 1 + 4 + 10 = 77).
+**Total: 78 endpoints** (7 + 5 + 9 + 5 + 6 + 2 + 6 + 7 + 6 + 7 + 2 + 1 + 5 + 10 = 78).
 
 **Orden de rutas.** Declara las rutas fijas antes de las que llevan `:id`: `GET /cash/closings` antes de `GET /cash/:branchId`; `GET /customers/all` y `GET /customers/refills` antes de `GET/PUT /customers/:id`; `POST /transfers/requests` antes de `POST /transfers/:id/...`. En Nest, el orden de métodos dentro del controlador manda.
 

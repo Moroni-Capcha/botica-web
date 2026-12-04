@@ -10,7 +10,7 @@ import type {
   AccountInput, BranchCreateInput, BranchCreated, Plan, BranchInput, BranchSeries, RulesInput, StaffAccount,
   StaffSummary, Supplier, SupplierInput, Transfer, TransferAskRequest, TransferSendRequest, User, BranchId, WriteOffRequest,
   CreditNote, CreditNoteRequest, Voucher, VoidRequest, SaleSyncRequest, SaleSyncResponse,
-  AuditEntry, AuditQuery, CustomersQuery, Page, PlatformMetrics, PlatformSession, TenantAction, TenantDetail, TenantPage, TenantSummary, TenantsQuery,
+  AuditEntry, AuditQuery, CustomersQuery, Page, PlatformMetrics, PlatformSession, CreateTenantInput, CreateTenantResult, TenantAction, TenantDetail, TenantPage, TenantSummary, TenantsQuery,
 } from "./types";
 
 export interface PublicConfig {
@@ -209,6 +209,11 @@ export interface PlatformClient {
   getTenant(code: string): Promise<TenantDetail>;
   /** Resumen de la plataforma: conteos, altas por mes, boticas sin actividad, pruebas por vencer e ingreso mensual. */
   getMetrics(): Promise<PlatformMetrics>;
+  /**
+   * Crea una botica en prueba con su dueño y una contraseña temporal que se devuelve una sola vez.
+   * DATOS_INVALIDOS (400), CODIGO_EN_USO (409) o CORREO_EN_USO (409).
+   */
+  createTenant(input: CreateTenantInput): Promise<CreateTenantResult>;
   /** Cambiar de plan, extender la prueba, suspender o reactivar. Devuelve la botica ya actualizada. */
   updateTenant(code: string, input: TenantAction): Promise<TenantSummary>;
 }

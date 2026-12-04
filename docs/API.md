@@ -722,7 +722,7 @@ Pantalla `Auditoría` (módulo `auditoria`, solo `admin`, incluido desde el Plan
 | Cuentas | `cuenta_creada`, `cuenta_editada` (incluye cambios de rol, local, estado y PIN) |
 | Personal y asistencia | `marca_manual` (entidad `asistencia`; `entityLabel` = nombre del trabajador; `after`: `type`, `at`, `reason`), `trabajador_creado` y `trabajador_editado` (entidad `trabajador`; claves `name`, `role`, `branch`, `start`, `end`, `days` como `1,2,3` con 0 = domingo, `active`; de un cambio de PIN solo queda `pinChanged: true`) |
 | Ajustes | `facturacion_configurada` (entidad `facturacion`; `after`: `ruc`, `environment`; nunca la clave SOL ni el certificado), `botica_editada`, `reglas_editadas`, `local_creado`, `local_editado`, `local_desactivado`, `local_activado` |
-| Digi!HME | `plan_cambiado`, `prueba_extendida`, `cuenta_suspendida`, `cuenta_reactivada` (con el motivo en `after.reason`) |
+| Digi!HME | `botica_creada`, `plan_cambiado`, `prueba_extendida`, `cuenta_suspendida`, `cuenta_reactivada` (con el motivo en `after.reason`) |
 
 - La marcación pública del equipo del local (`POST /attendance/clock`) **no** se registra: no hay sesión y cada marca ya es su propio registro. Una edición de trabajador que no cambia nada no deja entrada.
 - Solo se registran las acciones que **se completaron**; la excepción es `sesion_fallida`. Una escritura rechazada (por ejemplo `CUENTA_SUSPENDIDA`) no deja entrada.
@@ -751,6 +751,25 @@ Pantalla `/consola` para el equipo de Digi!HME (el operador de la plataforma). *
 
 - `q` busca en el nombre y el código sin importar mayúsculas ni tildes. `status` filtra la lista; `counts` cuenta por estado todas las que cumplen `q` (no solo la página ni el `status`), para las tarjetas de arriba. Orden por nombre.
 - `status` llega ya calculado (`effectiveStatus`): una prueba pasada de su último día es `overdue`. `lastActivityAt` es la última acción de una persona de la botica (no cuenta los intentos fallidos ni las acciones de Digi!HME), `null` si nunca. `branches` son los locales activos y `users` las cuentas activas.
+
+`POST /platform/tenants` con una `CreateTenantInput` → `201` `CreateTenantResult`: crea una botica en prueba de 14 días con su dueño, para que soporte la deje lista sin pasar por el registro público. Solo el operador (token de operador, sin `X-Botica`).
+
+```json
+{ "boticaName": "Botica Aurora", "code": "botica-aurora", "ownerName": "Lucía Paredes", "email": "lucia@aurora.pe", "plan": "inicio", "reason": "Alta pedida por soporte" }
+```
+
+```json
+{
+  "tenant": { "code": "botica-aurora", "name": "Botica Aurora", "planId": "inicio", "planName": "Plan Inicio", "maxBranches": 1, "status": "trial", "trialEndsAt": "2026-12-18", "createdAt": "2026-12-04T09:00:00-05:00", "lastActivityAt": null, "branches": 1, "users": 1 },
+  "ownerEmail": "lucia@aurora.pe",
+  "temporaryPassword": "Hk7mQ2vXr9Tb"
+}
+```
+
+- Mismas validaciones del registro (`POST /public/signup`) sin contraseña: nombre de la botica (3 a 40), nombre del dueño (mínimo 3), `code` (`isValidBoticaCode`), `email` (`isValidEmail`), `plan` (`PlanOffer.id`) y `reason` (5 a 200). `400 DATOS_INVALIDOS` con el mensaje en español; `409 CODIGO_EN_USO` y `409 CORREO_EN_USO` deben comprobarse sobre **todas** las boticas.
+- El servidor genera la contraseña temporal (`generateTemporaryPassword`, 12 caracteres con mayúsculas, minúsculas y números, sin 0/O/1/l/I) con un generador seguro y la devuelve **una sola vez**: guarda solo su hash, y no la escribas en la auditoría, en registros ni en la respuesta de ningún otro endpoint. Con ella el dueño entra por `POST /auth/owner-login`.
+- Crea la botica como el registro público (local "Principal", dueño `admin` sin PIN, primera configuración pendiente). Auditoría en esa botica: `botica_creada` (`userId: null`, `userName: "Digi!HME"`, `entity: "plan"`, `after: { plan, maxBranches, reason }`), nunca la contraseña.
+- Abierto para el backend: no existe un endpoint para cambiar la contraseña ni obligar el cambio en el primer ingreso; mientras no exista, el dueño sigue con la temporal.
 
 `PATCH /platform/tenants/:code` con una `TenantAction` → `TenantSummary` actualizado. Todas llevan `reason` (5 a 200 caracteres, `400 DATOS_INVALIDOS`), que el backend guarda en la auditoría de esa botica (entrada con `userId: null`, `userName: "Digi!HME"`, `entity: "plan"` y el motivo en `after.reason`):
 
@@ -786,7 +805,7 @@ Pantalla `/consola` para el equipo de Digi!HME (el operador de la plataforma). *
 
 - `branches`: todos los locales; `closed` es lo contrario de `active` (un local desactivado conserva su historial). `staff`: cuentas con su nombre para mostrar, rol (`admin` o `encargado`) y último ingreso (`lastLoginAt`, `null` si nunca).
 - `activity`: ventas de los últimos 30 días y cuántos comprobantes de esos 30 días están aceptados, pendientes o rechazados por SUNAT (los anulados no cuentan). `lastSaleAt` es `null` si nunca vendió.
-- `history`: acciones de Digi!HME sobre esa botica (`plan_cambiado`, `prueba_extendida`, `cuenta_suspendida`, `cuenta_reactivada`), de la más reciente a la más antigua, máximo 20, con el motivo que dio el operador (`reason`).
+- `history`: acciones de Digi!HME sobre esa botica (`botica_creada`, `plan_cambiado`, `prueba_extendida`, `cuenta_suspendida`, `cuenta_reactivada`), de la más reciente a la más antigua, máximo 20, con el motivo que dio el operador (`reason`).
 - **Privacidad:** el detalle nunca incluye DNI, nombres de clientes, PIN, ni las líneas de las ventas. Solo conteos, fechas, plan, nombres de locales y nombres y roles del personal.
 
 `GET /platform/metrics` → `PlatformMetrics`: el resumen de la plataforma para la parte de arriba de la consola, sobre **todas** las boticas. Mismo token de operador, sin `X-Botica`.

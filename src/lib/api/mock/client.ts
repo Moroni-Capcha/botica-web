@@ -928,6 +928,18 @@ export function knownTenantCodes(): string[] {
   return [...codes];
 }
 
+/** Crea una botica registrada (como `signUp`, pero sin sesión) y la deja guardada. Devuelve sus datos. */
+export function createTenantDb(input: SignUpInput, now: number): MockDb {
+  const d = seedEmpty(input, now);
+  dbCache.set(d.boticaCode, d);
+  save(d);
+  return d;
+}
+
+/** ¿Algún usuario de alguna botica del mock usa ese correo? */
+export const emailInUse = (email: string): boolean =>
+  knownTenantCodes().some((code) => tenantDb(code)?.staff.some((s) => s.email === email) ?? false);
+
 export type { MockDb };
 
 export function createMockClient(): ApiClient {

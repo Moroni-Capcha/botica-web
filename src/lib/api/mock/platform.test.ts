@@ -227,4 +227,51 @@ describe("mock: consola interna de Digi!HME", () => {
     expect(first.items[0]!.code).not.toBe(second.items[0]!.code);
     expect(first.counts).toEqual(all.counts);
   });
+
+  describe("crear una botica", () => {
+    const base = { boticaName: "Botica Aurora", code: "botica-aurora", ownerName: "Lucía Paredes", email: "lucia@aurora.pe", plan: "inicio", reason: "Alta pedida por soporte" };
+
+    it("crea la botica en prueba y devuelve la clave temporal una sola vez", async () => {
+      const r = await run(platform.createTenant(base));
+      expect(r.ownerEmail).toBe("lucia@aurora.pe");
+      expect(r.temporaryPassword).toHaveLength(12);
+      expect(r.tenant).toMatchObject({ code: "botica-aurora", name: "Botica Aurora", status: "trial", users: 1, branches: 1 });
+      const detail = await run(platform.getTenant("botica-aurora"));
+      expect(JSON.stringify(detail)).not.toContain(r.temporaryPassword);
+      expect(detail.history[0]).toMatchObject({ action: "botica_creada", reason: base.reason });
+      expect((await run(platform.listTenants({ q: "aurora" }))).items.map((t) => t.code)).toEqual(["botica-aurora"]);
+    });
+
+    it("el dueño ingresa con la clave temporal y la auditoría no la guarda", async () => {
+      const r = await run(platform.createTenant({ ...base, code: "botica-luna", email: "luna@luna.pe" }));
+      const { tenantStore } = await import("../tenant");
+      const before = tenantStore.get();
+      tenantStore.set("botica-luna");
+      try {
+        const s = await run(api.loginOwner("luna@luna.pe", r.temporaryPassword));
+        expect(s.user.role).toBe("admin");
+        expect((await rejects(api.loginOwner("luna@luna.pe", "otra-clave-1"))).code).toBe("CREDENCIALES_INVALIDAS");
+      } finally {
+        if (before) tenantStore.set(before);
+        else tenantStore.clear();
+      }
+      const audit = (await run(platform.getTenant("botica-luna"))).history;
+      expect(JSON.stringify(audit)).not.toContain(r.temporaryPassword);
+    });
+
+    it("rechaza código o correo repetidos y datos inválidos", async () => {
+      expect((await rejects(platform.createTenant(base))).code).toBe("CODIGO_EN_USO");
+      expect((await rejects(platform.createTenant({ ...base, code: "otra-botica" }))).code).toBe("CORREO_EN_USO");
+      expect((await rejects(platform.createTenant({ ...base, code: "otra-botica", email: "x@y.pe", plan: "nada" }))).code).toBe("DATOS_INVALIDOS");
+    });
+
+    it("exige la sesión del operador", async () => {
+      setOperator(boticaToken);
+      try {
+        expect((await rejects(platform.createTenant({ ...base, code: "sin-permiso", email: "z@z.pe" }))).code).toBe("NO_AUTORIZADO");
+      } finally {
+        setOperator(operatorToken);
+      }
+    });
+  });
 });
