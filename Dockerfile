@@ -11,11 +11,14 @@ RUN npm ci
 
 FROM node:22-bookworm-slim AS build
 WORKDIR /app
-ARG NEXT_PUBLIC_API_MODE=mock
-ARG NEXT_PUBLIC_API_URL=http://localhost:4000/api
+# Sin valores por defecto a propósito: una imagen construida sin argumentos serviría datos de prueba sin avisar.
+ARG NEXT_PUBLIC_API_MODE
+ARG NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_API_MODE=$NEXT_PUBLIC_API_MODE \
     NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
     NEXT_TELEMETRY_DISABLED=1
+RUN test "$NEXT_PUBLIC_API_MODE" = "http" -a -n "$NEXT_PUBLIC_API_URL" \
+    || { echo "ERROR: pasa --build-arg NEXT_PUBLIC_API_MODE=http y --build-arg NEXT_PUBLIC_API_URL=https://api.tu-dominio.pe/api" >&2; exit 1; }
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build
