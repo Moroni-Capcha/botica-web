@@ -3,7 +3,7 @@
 import { NavLink } from "./nav-link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { KeyRound, LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import type { User } from "@/lib/api/types";
 import { navFor, type NavItem } from "@/lib/nav";
 import { useAccount, useConfig } from "@/lib/queries";
@@ -26,7 +26,7 @@ function groupItems(items: NavItem[]) {
   return groups;
 }
 
-export function Sidebar({ user, onLogout }: { user: User; onLogout: () => void }) {
+export function Sidebar({ user, onLogout, onChangePassword }: { user: User; onLogout: () => void; onChangePassword?: () => void }) {
   const pathname = usePathname();
   const { data: config } = useConfig();
   const modules = useAccount().data?.modules;
@@ -141,6 +141,11 @@ export function Sidebar({ user, onLogout }: { user: User; onLogout: () => void }
             <p className="truncate text-sm font-medium">{user.name}</p>
             <p className="truncate text-xs text-white/65">{place}</p>
           </div>
+        )}
+        {onChangePassword && (
+          <button type="button" onClick={onChangePassword} className="grid h-10 w-10 place-items-center rounded-lg text-white/60 transition hover:bg-white/10 hover:text-white" aria-label="Cambiar contraseña" title="Cambiar contraseña">
+            <KeyRound className="h-4 w-4" />
+          </button>
         )}
         <button type="button" onClick={onLogout} className="grid h-10 w-10 place-items-center rounded-lg text-white/60 transition hover:bg-white/10 hover:text-white" aria-label="Cerrar turno" title="Cerrar turno">
           <LogOut className="h-4 w-4" />

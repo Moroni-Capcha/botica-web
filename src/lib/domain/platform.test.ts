@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { Account, TenantAction, TenantSummary } from "@/lib/api/types";
+import type { Account, CreateTenantInput, TenantAction, TenantSummary } from "@/lib/api/types";
 import { ALL_MODULES } from "./account";
 import { findPlan } from "./plans";
 import { MAX_TRIAL_EXTENSION_DAYS, accountDeadline, activityLabel, addDays, applyTenantAction, countTenants, filterTenants, reasonError, tenantActions, tenantActivity, tenantHistory, roleLabel, HISTORY_LABEL, type TenantState } from "./platform";
+import { checkNewTenant, generateTemporaryPassword } from "./platform";
 import { INACTIVE_DAYS, addMonths, buildPlatformMetrics, inactiveTenants, limaMonth, monthlyRecurringRevenue, newTenantsByMonth, trialsEndingSoon } from "./platform";
 
 const TODAY = "2026-11-02";
@@ -314,5 +315,44 @@ describe("consola · métricas de la plataforma", () => {
     expect(codes(m.inactive)).toEqual(["b"]);
     expect(codes(m.trialsEndingSoon)).toEqual(["b"]);
     expect(m.monthlyRecurringRevenue).toEqual({ withIgv: 59, withoutIgv: 50 });
+  });
+});
+
+describe("consola · crear una botica", () => {
+  const input = (over: Partial<CreateTenantInput> = {}): CreateTenantInput => ({ boticaName: "  Botica Sol ", code: " Botica-Sol ", ownerName: " Rosa Tello ", email: " Rosa@Sol.PE ", plan: "inicio", reason, ...over });
+  const bad = (over: Partial<CreateTenantInput>) => {
+    const r = checkNewTenant(input(over));
+    if (r.ok) throw new Error("Debía rechazarse");
+    return r;
+  };
+
+  it("normaliza los datos válidos", () => {
+    const r = checkNewTenant(input());
+    expect(r).toEqual({ ok: true, input: { boticaName: "Botica Sol", code: "botica-sol", ownerName: "Rosa Tello", email: "rosa@sol.pe", plan: "inicio", reason } });
+  });
+
+  it("rechaza nombre, dueño, código, correo, plan y motivo inválidos con DATOS_INVALIDOS", () => {
+    for (const over of [{ boticaName: "ab" }, { boticaName: "x".repeat(41) }, { ownerName: "Ro" }, { code: "-malo-" }, { code: "a b" }, { email: "sin-arroba" }, { plan: "no-existe" }, { reason: "no" }, { reason: "x".repeat(201) }]) {
+      expect(bad(over)).toMatchObject({ code: "DATOS_INVALIDOS", status: 400 });
+    }
+  });
+
+  it("genera una contraseña temporal de 12 caracteres con mayúscula, minúscula y número, sin caracteres confusos", () => {
+    let seed = 7;
+    const random = (max: number) => ((seed = (seed * 1103515245 + 12345) % 2147483648), seed % max);
+    for (let i = 0; i < 50; i++) {
+      const pwd = generateTemporaryPassword(random);
+      expect(pwd).toHaveLength(12);
+      expect(pwd).toMatch(/[A-Z]/);
+      expect(pwd).toMatch(/[a-z]/);
+      expect(pwd).toMatch(/\d/);
+      expect(pwd).not.toMatch(/[01OIl]/);
+    }
+  });
+
+  it("es repetible con el mismo generador y distinta con otro", () => {
+    const seq = (start: number) => { let n = start; return (max: number) => (n++ * 7 + 3) % max; };
+    expect(generateTemporaryPassword(seq(1))).toBe(generateTemporaryPassword(seq(1)));
+    expect(generateTemporaryPassword(seq(1))).not.toBe(generateTemporaryPassword(seq(5)));
   });
 });

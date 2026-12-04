@@ -15,3 +15,8 @@ export const isValidEmail = (s: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]{2,
 export function passwordError(password: string): string | null {
   return password.length < MIN_PASSWORD ? `La contraseña debe tener al menos ${MIN_PASSWORD} caracteres.` : null;
 }
+
+/** Contraseña nueva al cambiarla: las reglas de `passwordError` y que sea distinta de la actual. Devuelve el mensaje de error o null. */
+export function checkNewPassword(current: string, next: string): string | null {
+  return passwordError(next) ?? (next === current ? "La contraseña nueva debe ser distinta de la actual." : null);
+}

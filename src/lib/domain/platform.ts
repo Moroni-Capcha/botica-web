@@ -3,8 +3,9 @@
  * El backend debería aplicar los mismos casos (ver "Consola interna de Digi!HME" en docs/API.md).
  * Reutiliza el estado de cuenta de `account.ts` (prueba, activa, vencida, suspendida).
  */
-import type { Account, AccountStatus, AuditEntry, PlatformMetrics, Role, TenantAction, TenantDetail, TenantHistoryAction, TenantSummary, VoucherStatus } from "@/lib/api/types";
+import type { Account, AccountStatus, AuditEntry, CreateTenantInput, PlatformMetrics, Role, TenantAction, TenantDetail, TenantHistoryAction, TenantSummary, VoucherStatus } from "@/lib/api/types";
 import { daysLeft, effectiveStatus, limaDay } from "./account";
+import { isValidBoticaCode, isValidEmail, normalizeBoticaCode, normalizeEmail } from "./auth";
 import { IGV, round2 } from "./pharmacy";
 import { findPlan, priceWithIgv } from "./plans";
 
@@ -40,6 +41,48 @@ const bad = (code: string, message: string, status = 400): TenantChange => ({ ok
 export function reasonError(reason: string): string | null {
   const n = reason.trim().length;
   return n < REASON_MIN || n > REASON_MAX ? `Escribe el motivo (de ${REASON_MIN} a ${REASON_MAX} caracteres).` : null;
+}
+
+export type NewTenantCheck = { ok: true; input: CreateTenantInput } | { ok: false; code: "DATOS_INVALIDOS"; message: string; status: 400 };
+
+/**
+ * Valida el alta de una botica desde la consola con las mismas reglas del registro público (sin contraseña: la genera el servidor)
+ * y devuelve los datos ya normalizados (nombres sin espacios sobrantes, código y correo en minúsculas).
+ * Que el código o el correo ya existan (`CODIGO_EN_USO`, `CORREO_EN_USO`, 409) lo decide quien ve todas las boticas.
+ */
+export function checkNewTenant(input: CreateTenantInput): NewTenantCheck {
+  const err = (message: string): NewTenantCheck => ({ ok: false, code: "DATOS_INVALIDOS", message, status: 400 });
+  const boticaName = input.boticaName.trim();
+  const ownerName = input.ownerName.trim();
+  const code = normalizeBoticaCode(input.code);
+  const email = normalizeEmail(input.email);
+  if (boticaName.length < 3 || boticaName.length > 40) return err("Escribe el nombre de la botica (3 a 40 caracteres).");
+  if (ownerName.length < 3) return err("Escribe el nombre completo del dueño.");
+  if (!isValidBoticaCode(code)) return err("El código usa letras minúsculas, números y guiones (3 a 40 caracteres).");
+  if (!isValidEmail(email)) return err("Escribe un correo válido.");
+  if (!findPlan(input.plan)) return err("Elige un plan.");
+  const rErr = reasonError(input.reason);
+  if (rErr) return err(rErr);
+  return { ok: true, input: { boticaName, code, ownerName, email, plan: input.plan, reason: input.reason.trim() } };
+}
+
+const PASSWORD_LENGTH = 12;
+// Sin letras ni números que se confunden al dictarlos (0/O, 1/l/I).
+const PASSWORD_SETS = ["ABCDEFGHJKLMNPQRSTUVWXYZ", "abcdefghijkmnopqrstuvwxyz", "23456789"];
+
+/**
+ * Contraseña temporal de 12 caracteres con mayúsculas, minúsculas y números. Es pura: recibe `random` (entero aleatorio en [0, max))
+ * para que el backend use su generador seguro y las pruebas sean repetibles. Nunca se guarda ni se registra en texto plano.
+ */
+export function generateTemporaryPassword(random: (max: number) => number): string {
+  const all = PASSWORD_SETS.join("");
+  const pick = (chars: string) => chars.charAt(random(chars.length));
+  const chars = [...PASSWORD_SETS.map(pick), ...Array.from({ length: PASSWORD_LENGTH - PASSWORD_SETS.length }, () => pick(all))];
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = random(i + 1);
+    [chars[i], chars[j]] = [chars[j]!, chars[i]!];
+  }
+  return chars.join("");
 }
 
 /**
@@ -146,6 +189,7 @@ const ACTIVITY_DAYS = 30;
 
 /** Lo que el historial muestra de cada acción de Digi!HME. */
 export const HISTORY_LABEL: Record<TenantHistoryAction, string> = {
+  botica_creada: "Botica creada",
   plan_cambiado: "Cambio de plan",
   prueba_extendida: "Prueba extendida",
   cuenta_suspendida: "Cuenta suspendida",

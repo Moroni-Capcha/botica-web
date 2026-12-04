@@ -1,7 +1,7 @@
 "use client";
 
 import { useDeferredValue, useMemo, useState } from "react";
-import { Ban, CalendarPlus, LogOut, RefreshCw, Repeat, Search, ShieldCheck, TriangleAlert, Building2 } from "lucide-react";
+import { Ban, CalendarPlus, LogOut, RefreshCw, Repeat, Plus, Search, ShieldCheck, TriangleAlert, Building2 } from "lucide-react";
 import type { AccountStatus, PlatformSession, TenantAction, TenantSummary } from "@/lib/api/types";
 import { apiMode, errorMessage, platformApi } from "@/lib/api";
 import { useTenants } from "@/lib/queries";
@@ -17,6 +17,7 @@ import { Table, td } from "@/components/ui/table";
 import { dateShort } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { ThemeSwitch } from "@/components/theme-toggle";
+import { CreateTenantDialog } from "./create-tenant-dialog";
 import { MetricsPanel } from "./metrics-panel";
 import { TenantActionDialog } from "./tenant-action-dialog";
 import { TenantDetailDialog } from "./tenant-detail-dialog";
@@ -37,6 +38,7 @@ export function ConsoleScreen({ session, onLogout }: { session: PlatformSession;
   const q = useDeferredValue(text.trim());
   const [status, setStatus] = useState<AccountStatus | null>(null);
   const [page, setPage] = useState(1);
+  const [creating, setCreating] = useState(false);
   const [detail, setDetail] = useState<TenantSummary | null>(null);
   const [dialog, setDialog] = useState<{ tenant: TenantSummary; kind: TenantAction["action"] } | null>(null);
 
@@ -114,9 +116,14 @@ export function ConsoleScreen({ session, onLogout }: { session: PlatformSession;
             />
           </div>
           <p className="text-xs text-muted">{tenants.data ? `${total} ${total === 1 ? "botica" : "boticas"}${q || status ? " con esos filtros" : ""}` : ""}</p>
-          <Button size="sm" className="ml-auto" onClick={() => void tenants.refetch()} loading={tenants.isFetching && !tenants.isLoading}>
+          <span className="ml-auto inline-flex gap-2">
+            <Button size="sm" variant="primary" onClick={() => setCreating(true)}>
+              <Plus className="h-3.5 w-3.5" /> Crear botica
+            </Button>
+            <Button size="sm" onClick={() => void tenants.refetch()} loading={tenants.isFetching && !tenants.isLoading}>
             <RefreshCw className="h-3.5 w-3.5" /> Actualizar
-          </Button>
+            </Button>
+          </span>
         </div>
 
         <section className="overflow-hidden rounded-2xl border border-line bg-surface" aria-label="Lista de boticas">
@@ -198,6 +205,7 @@ export function ConsoleScreen({ session, onLogout }: { session: PlatformSession;
         </section>
       </main>
 
+      {creating && <CreateTenantDialog onClose={() => setCreating(false)} />}
       {detail && <TenantDetailDialog code={detail.code} name={detail.name} onClose={() => setDetail(null)} />}
       {dialog && <TenantActionDialog tenant={dialog.tenant} kind={dialog.kind} onClose={() => setDialog(null)} />}
     </div>

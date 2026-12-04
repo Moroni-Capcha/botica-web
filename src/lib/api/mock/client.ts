@@ -26,7 +26,7 @@ import { allowedMarks, scheduleError, MARK_LABEL } from "@/lib/domain/attendance
 import { byRecentPurchase, matchesCustomer, pointsFor, validateCustomer } from "@/lib/domain/customers";
 import { closeDifference, countDenominations, expectedCash, movementError, movementTotals, paymentTotals } from "@/lib/domain/cash";
 import { ALL_MODULES, effectiveStatus, isReadOnly, limaDay } from "@/lib/domain/account";
-import { isValidBoticaCode, isValidEmail, normalizeBoticaCode, normalizeEmail, passwordError } from "@/lib/domain/auth";
+import { checkNewPassword, isValidBoticaCode, isValidEmail, normalizeBoticaCode, normalizeEmail, passwordError } from "@/lib/domain/auth";
 import { findPlan, listPlanOffers, TRIAL_DAYS } from "@/lib/domain/plans";
 import { isSetupStep, normalizeDone, SETUP_STEPS } from "@/lib/domain/onboarding";
 import { accountErrors, accountGuard, branchErrors, branchSlug, deactivateBlockers, planUsage, hasErrors, normalizePharmacy, pharmacyErrors, rulesErrors } from "@/lib/domain/settings";
@@ -928,6 +928,18 @@ export function knownTenantCodes(): string[] {
   return [...codes];
 }
 
+/** Crea una botica registrada (como `signUp`, pero sin sesión) y la deja guardada. Devuelve sus datos. */
+export function createTenantDb(input: SignUpInput, now: number): MockDb {
+  const d = seedEmpty(input, now);
+  dbCache.set(d.boticaCode, d);
+  save(d);
+  return d;
+}
+
+/** ¿Algún usuario de alguna botica del mock usa ese correo? */
+export const emailInUse = (email: string): boolean =>
+  knownTenantCodes().some((code) => tenantDb(code)?.staff.some((s) => s.email === email) ?? false);
+
 export type { MockDb };
 
 export function createMockClient(): ApiClient {
@@ -1270,6 +1282,16 @@ export function createMockClient(): ApiClient {
         delete get().sessions[token];
         commit();
       }
+    },
+    async changePassword({ currentPassword, newPassword }) {
+      await wait(260);
+      const u = currentUser();
+      if (!u.email || u.password === undefined) return fail("SIN_PERMISO", "Tu cuenta ingresa solo con PIN: no tiene contraseña.", 403);
+      if (u.password !== currentPassword) return fail("CONTRASENA_ACTUAL_INCORRECTA", "La contraseña actual no es correcta.");
+      const invalid = checkNewPassword(currentPassword, newPassword);
+      if (invalid) return fail("DATOS_INVALIDOS", invalid);
+      u.password = newPassword;
+      commit();
     },
 
     async getSalesReport({ from, to, branchId }) {

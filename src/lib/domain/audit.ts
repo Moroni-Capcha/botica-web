@@ -12,7 +12,7 @@ export const AUDIT_MAX_DAYS = 370;
 export const ACTION_GROUPS: { id: string; label: string; actions: { id: AuditAction; label: string }[] }[] = [
   {
     id: "acceso", label: "Acceso",
-    actions: [{ id: "sesion_iniciada", label: "Ingresó al sistema" }, { id: "sesion_fallida", label: "Intento de ingreso fallido" }],
+    actions: [{ id: "sesion_iniciada", label: "Ingresó al sistema" }, { id: "sesion_fallida", label: "Intento de ingreso fallido" }, { id: "contrasena_cambiada", label: "Cambió su contraseña" }],
   },
   {
     id: "ventas", label: "Ventas y comprobantes",
@@ -55,7 +55,7 @@ export const ACTION_GROUPS: { id: string; label: string; actions: { id: AuditAct
   {
     id: "plataforma", label: "Digi!HME",
     actions: [
-      { id: "plan_cambiado", label: "Cambió el plan" }, { id: "prueba_extendida", label: "Extendió la prueba" },
+      { id: "botica_creada", label: "Creó la botica" }, { id: "plan_cambiado", label: "Cambió el plan" }, { id: "prueba_extendida", label: "Extendió la prueba" },
       { id: "cuenta_suspendida", label: "Suspendió la cuenta" }, { id: "cuenta_reactivada", label: "Reactivó la cuenta" },
     ],
   },

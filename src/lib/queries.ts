@@ -6,7 +6,7 @@ import { effectiveStatus, hasModule, isReadOnly, limaDay } from "@/lib/domain/ac
 import type { SetupStep, ClockRequest, ContactRequest, CustomerInput, ManualMarkRequest, WorkerInput } from "@/lib/api";
 import type { CreditNote, CreditNoteRequest, Voucher, VoidRequest } from "@/lib/api";
 import type { BranchId, CashCloseRequest, CashMovementRequest, Lot, Product, ProductInput, PurchaseRequest, SaleRequest, Supplier, SupplierInput, Transfer, TransferAskRequest, TransferSendRequest, WriteOffRequest } from "@/lib/api";
-import type { AuditQuery, TenantAction, TenantsQuery } from "@/lib/api";
+import type { AuditQuery, ChangePasswordInput, CreateTenantInput, TenantAction, TenantsQuery } from "@/lib/api";
 import type { BillingSettingsRequest } from "@/lib/api";
 import type { NewCustomer, AccountInput, BranchCreateInput, BranchInput, Pharmacy, RulesInput, PublicConfig } from "@/lib/api";
 
@@ -451,6 +451,21 @@ export const useTenant = (code: string | null) =>
 
 /** Resumen de la plataforma (consola interna). */
 export const useMetrics = (enabled = true) => useQuery({ queryKey: qk.platformMetrics, queryFn: () => platformApi.getMetrics(), staleTime: 30_000, enabled });
+
+/** Crea una botica con su dueño y una contraseña temporal (consola interna). */
+/** El dueño cambia su propia contraseña. No guarda nada en la caché: las contraseñas solo viajan en la petición. */
+export const useChangePassword = () => useMutation({ mutationFn: (input: ChangePasswordInput) => api.changePassword(input) });
+
+export function useCreateTenant() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateTenantInput) => platformApi.createTenant(input),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["platform-tenants"] });
+      void qc.invalidateQueries({ queryKey: qk.platformMetrics });
+    },
+  });
+}
 
 export function useUpdateTenant() {
   const qc = useQueryClient();
