@@ -148,7 +148,7 @@ export function ConsoleScreen({ session, onLogout }: { session: PlatformSession;
             <div className={cn("transition-opacity", tenants.isFetching && "opacity-60")}>
               <Table minWidth={1080} head={["Botica", "Plan", "Estado", "Creada", "Última actividad", { label: "Locales", align: "right" }, { label: "Usuarios", align: "right" }, { label: "Acciones", align: "right" }]}>
                 {rows.map((t) => {
-                  const can = tenantActions(t);
+                  const can = tenantActions(t, today);
                   const deadline = accountDeadline(t, today);
                   return (
                     <tr key={t.code}>

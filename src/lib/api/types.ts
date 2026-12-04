@@ -1151,6 +1151,11 @@ export interface PaymentInput {
   reference?: string;
   /** Día local en que se recibió el dinero; por defecto hoy. No puede ser futuro. */
   paidOn?: string;
+  /**
+   * Clave de idempotencia (8 a 64 caracteres: letras, números, `-` y `_`). El front genera una por cada vez que abre el diálogo
+   * (`crypto.randomUUID()`). Repetir la misma clave en la misma botica devuelve el pago original sin registrar otro.
+   */
+  idempotencyKey: string;
 }
 
 /** Pago registrado y la botica ya renovada. */

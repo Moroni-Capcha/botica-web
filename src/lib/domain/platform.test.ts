@@ -99,6 +99,15 @@ describe("consola · suspender y reactivar", () => {
     expect(noDate).toMatchObject({ status: "active", renewsAt: "2026-12-02" });
   });
 
+  it("una cuenta con la renovación vencida no se reactiva: hay que registrar el pago", () => {
+    for (const renewsAt of ["2026-11-01", "2026-01-01"]) {
+      const e = failOf(run(state({ status: "suspended", trialEndsAt: undefined, renewsAt }), { action: "reactivate", reason }));
+      expect(e).toMatchObject({ code: "PAGO_REQUERIDO", status: 409, message: "Para reactivar esta cuenta registra el pago de la renovación." });
+    }
+    // El día de renewsAt y los siguientes todavía se reactiva como antes.
+    expect(okOf(run(state({ status: "suspended", trialEndsAt: undefined, renewsAt: "2026-11-02" }), { action: "reactivate", reason })).account.status).toBe("active");
+  });
+
   it("solo se reactiva una cuenta suspendida", () => {
     expect(failOf(run(state(), { action: "reactivate", reason })).code).toBe("ESTADO_INVALIDO");
   });
@@ -124,11 +133,13 @@ describe("consola · lista", () => {
   });
 
   it("ofrece solo las acciones que corresponden al estado", () => {
-    expect(tenantActions({ status: "trial" })).toEqual({ changePlan: true, extendTrial: true, suspend: true, reactivate: false });
-    expect(tenantActions({ status: "overdue", trialEndsAt: "2026-10-01" }).extendTrial).toBe(true);
-    expect(tenantActions({ status: "overdue" }).extendTrial).toBe(false);
-    expect(tenantActions({ status: "active" })).toMatchObject({ extendTrial: false, suspend: true, reactivate: false });
-    expect(tenantActions({ status: "suspended" })).toMatchObject({ extendTrial: false, suspend: false, reactivate: true });
+    expect(tenantActions({ status: "trial" }, "2026-11-02")).toEqual({ changePlan: true, extendTrial: true, suspend: true, reactivate: false });
+    expect(tenantActions({ status: "overdue", trialEndsAt: "2026-10-01" }, "2026-11-02").extendTrial).toBe(true);
+    expect(tenantActions({ status: "overdue" }, "2026-11-02").extendTrial).toBe(false);
+    expect(tenantActions({ status: "active" }, "2026-11-02")).toMatchObject({ extendTrial: false, suspend: true, reactivate: false });
+    expect(tenantActions({ status: "suspended" }, "2026-11-02")).toMatchObject({ extendTrial: false, suspend: false, reactivate: true });
+    expect(tenantActions({ status: "suspended", renewsAt: "2026-11-02" }, "2026-11-02").reactivate).toBe(true);
+    expect(tenantActions({ status: "suspended", renewsAt: "2026-11-01" }, "2026-11-02")).toMatchObject({ suspend: false, reactivate: false });
   });
 
   it("describe la última actividad en español", () => {

@@ -156,7 +156,10 @@ export function createMockPlatformClient(): PlatformClient {
       const today = limaDay(now);
       const check = checkPaymentInput(input, today);
       if (!check.ok) return fail(check.code, check.message, check.status);
-      const { months, method, amount, paidOn, reference } = check.input;
+      const { months, method, amount, paidOn, reference, idempotencyKey } = check.input;
+      // Misma clave en la misma botica: devuelve el pago original (el servidor real responde 200 en vez de 201), sin renovar ni auditar otra vez.
+      const original = db.payments.find((p) => p.id === db.paymentKeys[idempotencyKey]);
+      if (original) return { payment: { ...original }, tenant: summarize(db, today) } satisfies RegisterPaymentResult;
       const before = summarize(db, today);
       const { periodFrom, periodTo } = renewalAfterPayment(db.account, months, today);
 
@@ -169,6 +172,7 @@ export function createMockPlatformClient(): PlatformClient {
         source: "manual", registeredBy: operator.name, createdAt: new Date(now).toISOString(),
       };
       db.payments.push(payment);
+      db.paymentKeys[idempotencyKey] = payment.id;
       const after = summarize(db, today);
       // Nada de datos personales ni de números de cuenta: monto, medio, meses y la referencia (que ya se validó) como motivo.
       appendAudit(

@@ -8,6 +8,7 @@ import { round2 } from "./pharmacy";
 export const PAYMENT_MIN_MONTHS = 1;
 export const PAYMENT_MAX_MONTHS = 12;
 export const REFERENCE_MAX = 60;
+export const IDEMPOTENCY_KEY = /^[A-Za-z0-9_-]{8,64}$/;
 
 export const PAYMENT_METHODS: readonly SubscriptionPaymentMethod[] = ["transferencia", "yape", "deposito", "otro"];
 
@@ -37,13 +38,14 @@ export function checkPaymentInput(input: PaymentInput, today: string): PaymentCh
   if (!Number.isInteger(input.months) || input.months < PAYMENT_MIN_MONTHS || input.months > PAYMENT_MAX_MONTHS) return err(`Elige de ${PAYMENT_MIN_MONTHS} a ${PAYMENT_MAX_MONTHS} meses.`);
   if (!PAYMENT_METHODS.includes(input.method)) return err("Elige cómo pagó.");
   if (typeof input.amount !== "number" || !Number.isFinite(input.amount) || round2(input.amount) <= 0) return err("Escribe un monto mayor que cero.");
+  if (typeof input.idempotencyKey !== "string" || !IDEMPOTENCY_KEY.test(input.idempotencyKey)) return err("Falta la clave de la operación (de 8 a 64 caracteres: letras, números, guion y guion bajo).");
   const reference = (input.reference ?? "").trim();
   if (reference.length > REFERENCE_MAX) return err(`La referencia admite hasta ${REFERENCE_MAX} caracteres.`);
   if (/\d{13,}/.test(reference.replace(/[\s-]/g, ""))) return err("No escribas números de cuenta ni de tarjeta: solo el número de operación.");
   const paidOn = input.paidOn ?? today;
   if (!isRealDay(paidOn)) return err("Escribe la fecha del pago.");
   if (paidOn > today) return err("La fecha del pago no puede ser futura.");
-  return { ok: true, input: { months: input.months, method: input.method, amount: round2(input.amount), paidOn, ...(reference ? { reference } : {}) } };
+  return { ok: true, input: { months: input.months, method: input.method, amount: round2(input.amount), paidOn, idempotencyKey: input.idempotencyKey, ...(reference ? { reference } : {}) } };
 }
 
 /** Del más reciente al más antiguo: por día de pago y, a igual día, por el momento en que se registró (y su id, para un orden estable). */

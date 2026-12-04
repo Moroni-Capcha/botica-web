@@ -279,33 +279,38 @@ describe("mock: consola interna de Digi!HME", () => {
   describe("pagos de la suscripción", () => {
     const code = "botica-pagos";
     const today = () => limaDay(Date.now());
-    const pay = { months: 2, method: "yape" as const, amount: 100, reference: "Op. 0045821" };
+    let seq = 0;
+    /** Cada intento de pago lleva su propia clave, como el diálogo real (una por apertura). */
+    const key = () => `clave-prueba-${++seq}`;
+    const pay = () => ({ months: 2, method: "yape" as const, amount: 100, reference: "Op. 0045821", idempotencyKey: key() });
     const setAccount = async (patch: Partial<import("../types").Account>) => {
       const { tenantDb } = await import("./client");
       const db = tenantDb(code)!;
       db.account = { ...db.account, ...patch };
     };
     const summaryOf = async () => (await run(platform.listTenants({ q: code }))).items[0]!;
+    const auditOf = async () => (await import("./client")).tenantDb(code)!.audit.filter((e) => e.action === "pago_registrado");
 
     beforeAll(async () => {
       await run(platform.createTenant({ boticaName: "Botica Pagos", code, ownerName: "Rosa Pagos", email: "rosa@pagos.pe", plan: "crece", reason: "Alta para probar pagos" }));
     });
 
     it("exige la sesión del operador y una botica que exista", async () => {
-      expect((await rejects(platform.registerPayment("no-existe", pay))).code).toBe("BOTICA_NO_ENCONTRADA");
+      expect((await rejects(platform.registerPayment("no-existe", pay()))).code).toBe("BOTICA_NO_ENCONTRADA");
       expect((await rejects(platform.listPayments("no-existe"))).status).toBe(404);
       setOperator(boticaToken);
       try {
-        expect((await rejects(platform.registerPayment(code, pay))).code).toBe("NO_AUTORIZADO");
+        expect((await rejects(platform.registerPayment(code, pay()))).code).toBe("NO_AUTORIZADO");
         expect((await rejects(platform.listPayments(code))).code).toBe("NO_AUTORIZADO");
       } finally {
         setOperator(operatorToken);
       }
     });
 
-    it("rechaza datos inválidos sin tocar la cuenta", async () => {
+    it("rechaza datos inválidos (también la clave) sin tocar la cuenta", async () => {
       const before = await summaryOf();
-      for (const bad of [{ ...pay, months: 0 }, { ...pay, months: 13 }, { ...pay, amount: 0 }, { ...pay, method: "efectivo" as never }, { ...pay, reference: "a".repeat(61) }, { ...pay, paidOn: "2999-01-01" }]) {
+      const ok = pay();
+      for (const bad of [{ ...ok, months: 0 }, { ...ok, months: 13 }, { ...ok, amount: 0 }, { ...ok, method: "efectivo" as never }, { ...ok, reference: "a".repeat(61) }, { ...ok, paidOn: "2999-01-01" }, { ...ok, idempotencyKey: "corta" }, { ...ok, idempotencyKey: "con espacios y más" }, { ...ok, idempotencyKey: undefined as never }]) {
         expect(await rejects(platform.registerPayment(code, bad))).toMatchObject({ code: "DATOS_INVALIDOS", status: 400 });
       }
       expect(await summaryOf()).toEqual(before);
@@ -313,52 +318,78 @@ describe("mock: consola interna de Digi!HME", () => {
     });
 
     it("el primer pago saca a la botica de la prueba y la deja activa por los meses pagados", async () => {
-      const r = await run(platform.registerPayment(code, pay));
+      const r = await run(platform.registerPayment(code, pay()));
       const renewsAt = addMonthsLima(today(), 2);
       expect(r.payment).toMatchObject({ id: "p1", boticaCode: code, months: 2, method: "yape", amount: 100, reference: "Op. 0045821", paidOn: today(), periodFrom: today(), periodTo: renewsAt, source: "manual", registeredBy: "Soporte Digi!HME" });
+      expect(JSON.stringify(r)).not.toContain("clave-prueba");
       expect(r.tenant).toMatchObject({ code, status: "active", renewsAt });
       expect(r.tenant.trialEndsAt).toBeUndefined();
       expect((await summaryOf()).status).toBe("active");
     });
 
-    it("pagar antes de tiempo suma desde renewsAt; los pagos salen del más reciente al más antiguo", async () => {
-      const before = (await summaryOf()).renewsAt!;
-      const r = await run(platform.registerPayment(code, { months: 1, method: "transferencia", amount: 129.8 }));
-      expect(r.payment.periodFrom).toBe(before);
-      expect(r.payment.periodTo).toBe(addMonthsLima(before, 1));
-      expect(r.payment.reference).toBeUndefined();
-      const list = await run(platform.listPayments(code));
-      expect(list).toMatchObject({ total: 2, page: 1 });
-      expect(list.items.map((p) => p.id)).toEqual(["p2", "p1"]);
-      const paged = await run(platform.listPayments(code, { page: 2, pageSize: 1 }));
-      expect(paged.items.map((p) => p.id)).toEqual(["p1"]);
+    it("repetir la misma clave devuelve el pago original: no renueva, no duplica ni audita otra vez", async () => {
+      await setAccount({ status: "active", renewsAt: today() });
+      const input = { ...pay(), months: 1 };
+      const auditBefore = (await auditOf()).length;
+      const paymentsBefore = (await run(platform.listPayments(code))).total;
+      const first = await run(platform.registerPayment(code, input));
+      const again = await run(platform.registerPayment(code, { ...input, amount: 999 })); // el resto del cuerpo se ignora
+      expect(again.payment).toEqual(first.payment);
+      expect(again.tenant.renewsAt).toBe(addMonthsLima(today(), 1)); // se extendió una sola vez
+      expect((await run(platform.listPayments(code))).total).toBe(paymentsBefore + 1);
+      expect((await auditOf()).length).toBe(auditBefore + 1);
+      // Una clave distinta sí es otro pago.
+      const next = await run(platform.registerPayment(code, { ...input, idempotencyKey: key() }));
+      expect(next.payment.id).not.toBe(first.payment.id);
+      expect(next.payment.periodFrom).toBe(first.payment.periodTo);
     });
 
-    it("pasada la gracia queda suspendida; pagar tarde suma desde hoy y la reactiva", async () => {
+    it("pagar antes de tiempo suma desde renewsAt; los pagos salen del más reciente al más antiguo", async () => {
+      await setAccount({ status: "active", renewsAt: addDays(today(), 10) });
+      const r = await run(platform.registerPayment(code, { months: 1, method: "transferencia", amount: 129.8, idempotencyKey: key() }));
+      expect(r.payment.periodFrom).toBe(addDays(today(), 10));
+      expect(r.payment.periodTo).toBe(addMonthsLima(addDays(today(), 10), 1));
+      expect(r.payment.reference).toBeUndefined();
+      const list = await run(platform.listPayments(code));
+      expect(list.items[0]!.id).toBe(r.payment.id);
+      const ids = list.items.map((p) => p.id);
+      const paged = await run(platform.listPayments(code, { page: 2, pageSize: 1 }));
+      expect(paged).toMatchObject({ page: 2, pageSize: 1, total: list.total });
+      expect(paged.items.map((p) => p.id)).toEqual([ids[1]]);
+    });
+
+    it("pasada la gracia queda suspendida; no se reactiva sin pago, y pagar tarde suma desde hoy y la reactiva", async () => {
       await setAccount({ status: "active", renewsAt: addDays(today(), -8) });
       expect((await summaryOf()).status).toBe("suspended");
-      const r = await run(platform.registerPayment(code, { months: 1, method: "deposito", amount: 129.8 }));
+      expect(await rejects(platform.updateTenant(code, { action: "reactivate", reason }))).toMatchObject({ code: "PAGO_REQUERIDO", status: 409, message: "Para reactivar esta cuenta registra el pago de la renovación." });
+      expect((await summaryOf()).status).toBe("suspended");
+      const r = await run(platform.registerPayment(code, { months: 1, method: "deposito", amount: 129.8, idempotencyKey: key() }));
       expect(r.payment).toMatchObject({ periodFrom: today(), periodTo: addMonthsLima(today(), 1) });
       expect(r.tenant.status).toBe("active");
+    });
+
+    it("reactivar una suspendida a mano con la renovación vigente sigue funcionando", async () => {
+      await setAccount({ status: "suspended", renewsAt: addDays(today(), 5) });
+      expect((await run(platform.updateTenant(code, { action: "reactivate", reason }))).status).toBe("active");
     });
 
     it("dentro de la gracia está vencida (avisa) y un pago también la deja al día", async () => {
       await setAccount({ status: "active", renewsAt: addDays(today(), -3) });
       expect((await summaryOf()).status).toBe("overdue");
-      expect((await run(platform.registerPayment(code, { months: 1, method: "otro", amount: 129.8 }))).tenant.status).toBe("active");
+      expect((await run(platform.registerPayment(code, { months: 1, method: "otro", amount: 129.8, idempotencyKey: key() }))).tenant.status).toBe("active");
     });
 
     it("deja la auditoría de la botica y el historial de Digi!HME sin datos de cuenta", async () => {
+      await setAccount({ status: "active", renewsAt: addDays(today(), -3) });
+      const r = await run(platform.registerPayment(code, { months: 1, method: "otro", amount: 129.8, reference: "Op. 7788", idempotencyKey: key() }));
+      const entry = (await auditOf()).find((e) => e.entityId === r.payment.id)!;
+      expect(entry).toMatchObject({ userId: null, userName: "Digi!HME", entity: "plan", before: { status: "overdue" }, after: { status: "active", months: 1, method: "otro", amount: 129.8, reason: "Op. 7788" } });
+      expect(JSON.stringify(entry)).not.toContain("clave-prueba");
       const d = await run(platform.getTenant(code));
-      expect(d.history[0]).toMatchObject({ action: "pago_registrado", reason: "" });
-      expect(d.history.some((h) => h.action === "pago_registrado" && h.reason === "Op. 0045821")).toBe(true);
-      const { tenantDb } = await import("./client");
-      const entry = tenantDb(code)!.audit.filter((e) => e.action === "pago_registrado").at(-1)!;
-      expect(entry).toMatchObject({ userId: null, userName: "Digi!HME", entity: "plan", before: { status: "overdue" }, after: { status: "active", months: 1, method: "otro", amount: 129.8 } });
+      expect(d.history.some((h) => h.action === "pago_registrado" && h.reason === "Op. 7788")).toBe(true);
     });
 
     it("el dueño ve sus pagos sin el nombre del operador; el encargado no", async () => {
-      localStorage.setItem("bh.botica", "botica-huanuco");
       const own = await run(api.listAccountPayments());
       expect(own.total).toBeGreaterThanOrEqual(1);
       expect(own.items[0]).toMatchObject({ months: 1, source: "manual" });
@@ -370,29 +401,35 @@ describe("mock: consola interna de Digi!HME", () => {
         expect((await rejects(api.listAccountPayments())).code).toBe("SIN_PERMISO");
       } finally {
         setBotica(boticaToken);
-        localStorage.removeItem("bh.botica");
       }
     });
 
     it("una cuenta suspendida sigue viendo sus pagos (solo lectura)", async () => {
-      await run(platform.updateTenant("botica-huanuco", { action: "suspend", reason }));
+      const { tenantDb } = await import("./client");
+      const original = { ...tenantDb("botica-huanuco")!.account };
       try {
+        await run(platform.updateTenant("botica-huanuco", { action: "suspend", reason }));
         expect((await run(api.getAccount())).status).toBe("suspended");
         expect((await run(api.listAccountPayments())).total).toBeGreaterThanOrEqual(1);
       } finally {
-        await run(platform.updateTenant("botica-huanuco", { action: "reactivate", reason: "Pagó la factura" }));
+        tenantDb("botica-huanuco")!.account = original;
       }
     });
 
     it("getAccount de la botica muestra el estado con gracia", async () => {
-      const { setMockAccount } = await import("./client");
-      setMockAccount({ status: "active", renewsAt: addDays(today(), -2) });
-      expect((await run(api.getAccount())).status).toBe("overdue");
-      setMockAccount({ status: "active", renewsAt: addDays(today(), -9) });
-      expect((await run(api.getAccount())).status).toBe("suspended");
-      expect((await rejects(api.createSupplier({ name: "Droguería Y", ruc: "20512345671", contact: "A", phone: "1", visitDays: "Lun", active: true }))).code).toBe("CUENTA_SUSPENDIDA");
-      setMockAccount({ status: "active", renewsAt: addDays(today(), 30) });
-      expect((await run(api.getAccount())).status).toBe("active");
+      const { setMockAccount, tenantDb } = await import("./client");
+      const original = { ...tenantDb("botica-huanuco")!.account };
+      try {
+        setMockAccount({ status: "active", renewsAt: addDays(today(), -2) });
+        expect((await run(api.getAccount())).status).toBe("overdue");
+        setMockAccount({ status: "active", renewsAt: addDays(today(), -9) });
+        expect((await run(api.getAccount())).status).toBe("suspended");
+        expect((await rejects(api.createSupplier({ name: "Droguería Y", ruc: "20512345671", contact: "A", phone: "1", visitDays: "Lun", active: true }))).code).toBe("CUENTA_SUSPENDIDA");
+        setMockAccount({ status: "active", renewsAt: addDays(today(), 30) });
+        expect((await run(api.getAccount())).status).toBe("active");
+      } finally {
+        tenantDb("botica-huanuco")!.account = original;
+      }
     });
   });
 });

@@ -3,7 +3,7 @@ import type { PaymentInput } from "@/lib/api/types";
 import { checkPaymentInput, sortPayments, suggestedAmount } from "./payments";
 
 const today = "2026-12-04";
-const ok: PaymentInput = { months: 3, method: "yape", amount: 389.4 };
+const ok: PaymentInput = { months: 3, method: "yape", amount: 389.4, idempotencyKey: "3f6c1a52-8d0e-4c0b" };
 const message = (input: PaymentInput) => {
   const r = checkPaymentInput(input, today);
   if (r.ok) throw new Error("Debía fallar");
@@ -23,12 +23,12 @@ describe("monto sugerido", () => {
 
 describe("validación de un pago", () => {
   it("acepta un pago válido y pone hoy como fecha", () => {
-    expect(checkPaymentInput(ok, today)).toEqual({ ok: true, input: { months: 3, method: "yape", amount: 389.4, paidOn: today } });
+    expect(checkPaymentInput(ok, today)).toEqual({ ok: true, input: { months: 3, method: "yape", amount: 389.4, paidOn: today, idempotencyKey: "3f6c1a52-8d0e-4c0b" } });
   });
 
   it("normaliza el monto, la referencia y respeta la fecha dada", () => {
-    const r = checkPaymentInput({ months: 1, method: "transferencia", amount: 129.799, reference: "  Op. 45821  ", paidOn: "2026-12-01" }, today);
-    expect(r).toEqual({ ok: true, input: { months: 1, method: "transferencia", amount: 129.8, paidOn: "2026-12-01", reference: "Op. 45821" } });
+    const r = checkPaymentInput({ months: 1, method: "transferencia", amount: 129.799, reference: "  Op. 45821  ", paidOn: "2026-12-01", idempotencyKey: "abcdefgh" }, today);
+    expect(r).toEqual({ ok: true, input: { months: 1, method: "transferencia", amount: 129.8, paidOn: "2026-12-01", idempotencyKey: "abcdefgh", reference: "Op. 45821" } });
   });
 
   it("una referencia vacía no se guarda", () => {
@@ -62,6 +62,11 @@ describe("validación de un pago", () => {
     expect(message({ ...ok, reference: "CCI 002-123-001234567890-12" })).toMatch(/números de cuenta ni de tarjeta/);
     expect(checkPaymentInput({ ...ok, reference: "Op. 0045821" }, today).ok).toBe(true);
     expect(checkPaymentInput({ ...ok, reference: "Op 123456789012" }, today).ok).toBe(true); // 12 dígitos
+  });
+
+  it("la clave de idempotencia lleva de 8 a 64 letras, números, guion o guion bajo", () => {
+    for (const idempotencyKey of ["", "corta", "a".repeat(65), "con espacio 123", "ñandú-12345", undefined as never]) expect(message({ ...ok, idempotencyKey })).toMatch(/clave de la operación/);
+    for (const idempotencyKey of ["abcdefgh", "a".repeat(64), "A_b-C_d-1", crypto.randomUUID()]) expect(checkPaymentInput({ ...ok, idempotencyKey }, today).ok).toBe(true);
   });
 
   it("la fecha del pago es un día real y no es futura", () => {

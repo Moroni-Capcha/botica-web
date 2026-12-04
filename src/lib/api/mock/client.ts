@@ -38,7 +38,7 @@ import { acceptedResponse, allocateReturn, canResend, creditableLines, creditNot
 import { SEED_DAILY_UNITS, SEED_LOT_PLAN, SEED_PRODUCTS, SEED_SUC_MISSING } from "./seed-data";
 
 const KEY = "bh.mock.v1";
-const VERSION = 20; // subir cuando cambie la forma de los datos: se regeneran
+const VERSION = 21; // subir cuando cambie la forma de los datos: se regeneran
 const DAY = 86_400_000;
 
 /**
@@ -85,6 +85,8 @@ interface MockDb {
   account: Account;
   /** Pagos de la suscripción (de la más antigua a la más reciente; la consola y Ajustes los leen ordenados). */
   payments: Payment[];
+  /** Claves de idempotencia ya usadas al registrar un pago: clave → id del pago. */
+  paymentKeys: Record<string, string>;
   /** Primera configuración: pasos ya hechos. */
   setup: { done: SetupStep[] };
   /** Facturación electrónica: solo el estado. La clave SOL, el certificado y sus contraseñas nunca se guardan. */
@@ -213,6 +215,7 @@ function seed(now: number): MockDb {
     boticaCode: MOCK_BOTICA_CODE,
     account: { status: "active", renewsAt: limaDay(t0 + 30 * DAY), modules: [...ALL_MODULES] },
     payments: [seedPayment(limaDay(t0 + 30 * DAY))],
+    paymentKeys: {},
     setup: { done: [...SETUP_STEPS] },
     billing: { status: "configurado", environment: "beta", ruc: "20609876543", ubigeo: "150101", solUser: "MODDATOS", certificateName: "certificado-demo.pfx", configuredAt: new Date(t0).toISOString() },
     staff: [
@@ -686,6 +689,7 @@ function seedEmpty(input: SignUpInput, now: number): MockDb {
     boticaCode: input.code,
     account: { status: "trial", trialEndsAt: limaDay(now + TRIAL_DAYS * DAY), modules: [...plan.modules] },
     payments: [],
+    paymentKeys: {},
     setup: { done: [] },
     billing: { status: "sin_configurar", environment: null, ruc: null, ubigeo: null, solUser: null, certificateName: null, configuredAt: null },
     // Sin PIN de mostrador todavía: el dueño ingresa con correo y contraseña. Un PIN vacío nunca coincide.
