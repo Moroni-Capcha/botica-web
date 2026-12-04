@@ -7,8 +7,9 @@
 import type { PlatformClient } from "../contract";
 import { ApiError } from "../errors";
 import { platformTokenStore } from "../token";
-import type { AuditAction, AuditFields, CreateTenantResult, PlatformOperator, PlatformSession, TenantAction, TenantSummary } from "../types";
-import { limaDay } from "@/lib/domain/account";
+import type { AuditAction, AuditFields, CreateTenantResult, Payment, PlatformOperator, PlatformSession, RegisterPaymentResult, TenantAction, TenantSummary } from "../types";
+import { limaDay, renewalAfterPayment } from "@/lib/domain/account";
+import { checkPaymentInput, sortPayments } from "@/lib/domain/payments";
 import { isValidEmail, normalizeEmail } from "@/lib/domain/auth";
 import { applyTenantAction, buildPlatformMetrics, checkNewTenant, countTenants, generateTemporaryPassword, filterTenants, tenantActivity, tenantHistory, tenantStatus } from "@/lib/domain/platform";
 import { paginate } from "@/lib/domain/pagination";
@@ -146,6 +147,50 @@ export function createMockPlatformClient(): PlatformClient {
       appendAudit(db.audit, { action: AUDIT_ACTION[input.action], entity: "plan", entityId: null, entityLabel: after.planName, ...fields[input.action] }, PLATFORM_ACTOR, now);
       commitTenantDb(db);
       return after;
+    },
+    async registerPayment(code, input) {
+      await wait(260);
+      const operator = requireOperator();
+      const db = tenantDb(code) ?? fail("BOTICA_NO_ENCONTRADA", "No encontramos una botica con ese código.", 404);
+      const now = Date.now();
+      const today = limaDay(now);
+      const check = checkPaymentInput(input, today);
+      if (!check.ok) return fail(check.code, check.message, check.status);
+      const { months, method, amount, paidOn, reference } = check.input;
+      const before = summarize(db, today);
+      const { periodFrom, periodTo } = renewalAfterPayment(db.account, months, today);
+
+      // Pagar deja la cuenta activa (también si estaba vencida, suspendida o en prueba). Los módulos y el plan no cambian.
+      const { trialEndsAt: _trial, ...rest } = db.account;
+      db.account = { ...rest, status: "active", renewsAt: periodTo };
+      const last = db.payments.reduce((max, p) => Math.max(max, Number(p.id.slice(1)) || 0), 0);
+      const payment: Payment = {
+        id: `p${last + 1}`, boticaCode: db.boticaCode, months, method, amount, ...(reference ? { reference } : {}), paidOn, periodFrom, periodTo,
+        source: "manual", registeredBy: operator.name, createdAt: new Date(now).toISOString(),
+      };
+      db.payments.push(payment);
+      const after = summarize(db, today);
+      // Nada de datos personales ni de números de cuenta: monto, medio, meses y la referencia (que ya se validó) como motivo.
+      appendAudit(
+        db.audit,
+        {
+          action: "pago_registrado", entity: "plan", entityId: payment.id, entityLabel: db.plan.name,
+          before: { status: before.status, renewsAt: before.renewsAt ?? null },
+          after: { status: after.status, renewsAt: periodTo, months, method, amount, reason: reference ?? "" },
+        },
+        PLATFORM_ACTOR,
+        now,
+      );
+      commitTenantDb(db);
+      const result: RegisterPaymentResult = { payment: { ...payment }, tenant: after };
+      return result;
+    },
+    async listPayments(code, query = {}) {
+      await wait();
+      requireOperator();
+      const db = tenantDb(code) ?? fail("BOTICA_NO_ENCONTRADA", "No encontramos una botica con ese código.", 404);
+      const page = paginate(sortPayments(db.payments), query);
+      return { ...page, items: page.items.map((p) => ({ ...p })) };
     },
   };
 }

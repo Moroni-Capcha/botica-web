@@ -8,7 +8,7 @@ import type {
   SalesReportLine, AttendanceMark, AttendanceSettings, KioskWorker, Worker, CustomerPurchase, CustomerInput,
   Branch, CashClosing, CashMovement, CashSession, Customer, CustomerSummary, ExpiryThresholds, KardexEntry, Lot, MoveType, Product, ProductInput, ProductVelocity, Purchase, PurchasingSettings, Sale, SaleRequest, Session,
   StaffSummary, Supplier, SupplierInput, Transfer, TransferItem, User, Role, StaffAccount, AccountInput, BranchInput, RulesInput, Pharmacy, Plan, Account, AccountStatus, BoticaPublic, PlanOffer, SignUpInput, Setup, SetupStep, BillingSettings,
-  CreditNote, ElectronicState, Voucher, VoidInfo, SaleSyncResult, AuditEntry, AuditQuery, Page,
+  CreditNote, ElectronicState, Voucher, VoidInfo, SaleSyncResult, AuditEntry, AuditQuery, Page, PageQuery, Payment,
 } from "../types";
 import { SYNC_BATCH_MAX } from "@/lib/domain/offline-sales";
 import { auditRangeError } from "@/lib/domain/audit";
@@ -25,7 +25,8 @@ import { transferActions, transferCode } from "@/lib/domain/transfers";
 import { allowedMarks, scheduleError, MARK_LABEL } from "@/lib/domain/attendance";
 import { byRecentPurchase, matchesCustomer, pointsFor, validateCustomer } from "@/lib/domain/customers";
 import { closeDifference, countDenominations, expectedCash, movementError, movementTotals, paymentTotals } from "@/lib/domain/cash";
-import { ALL_MODULES, effectiveStatus, isReadOnly, limaDay } from "@/lib/domain/account";
+import { ALL_MODULES, addMonthsLima, effectiveStatus, isReadOnly, limaDay } from "@/lib/domain/account";
+import { sortPayments } from "@/lib/domain/payments";
 import { checkNewPassword, isValidBoticaCode, isValidEmail, normalizeBoticaCode, normalizeEmail, passwordError } from "@/lib/domain/auth";
 import { findPlan, listPlanOffers, TRIAL_DAYS } from "@/lib/domain/plans";
 import { isSetupStep, normalizeDone, SETUP_STEPS } from "@/lib/domain/onboarding";
@@ -37,7 +38,7 @@ import { acceptedResponse, allocateReturn, canResend, creditableLines, creditNot
 import { SEED_DAILY_UNITS, SEED_LOT_PLAN, SEED_PRODUCTS, SEED_SUC_MISSING } from "./seed-data";
 
 const KEY = "bh.mock.v1";
-const VERSION = 19; // subir cuando cambie la forma de los datos: se regeneran
+const VERSION = 20; // subir cuando cambie la forma de los datos: se regeneran
 const DAY = 86_400_000;
 
 /**
@@ -82,6 +83,8 @@ interface MockDb {
   plan: Plan;
   boticaCode: string;
   account: Account;
+  /** Pagos de la suscripción (de la más antigua a la más reciente; la consola y Ajustes los leen ordenados). */
+  payments: Payment[];
   /** Primera configuración: pasos ya hechos. */
   setup: { done: SetupStep[] };
   /** Facturación electrónica: solo el estado. La clave SOL, el certificado y sus contraseñas nunca se guardan. */
@@ -155,6 +158,15 @@ const seedDailyRate = (branchId: string, productId: number) => {
   return base * factor;
 };
 
+/** Último pago de ejemplo de la botica de demostración: un mes por Yape que termina en la renovación guardada. */
+const seedPayment = (renewsAt: string): Payment => {
+  const periodFrom = addMonthsLima(renewsAt, -1);
+  return {
+    id: "p1", boticaCode: MOCK_BOTICA_CODE, months: 1, method: "yape", amount: 129.8, reference: "Op. 0045821", paidOn: periodFrom, periodFrom, periodTo: renewsAt, source: "manual",
+    registeredBy: "Soporte Digi!HME", createdAt: new Date(`${periodFrom}T15:00:00Z`).toISOString(),
+  };
+};
+
 function seed(now: number): MockDb {
   const rnd = mulberry(20261023);
   const today = new Date(now);
@@ -200,6 +212,7 @@ function seed(now: number): MockDb {
     plan: { name: "Plan Crece", maxBranches: 3 },
     boticaCode: MOCK_BOTICA_CODE,
     account: { status: "active", renewsAt: limaDay(t0 + 30 * DAY), modules: [...ALL_MODULES] },
+    payments: [seedPayment(limaDay(t0 + 30 * DAY))],
     setup: { done: [...SETUP_STEPS] },
     billing: { status: "configurado", environment: "beta", ruc: "20609876543", ubigeo: "150101", solUser: "MODDATOS", certificateName: "certificado-demo.pfx", configuredAt: new Date(t0).toISOString() },
     staff: [
@@ -672,6 +685,7 @@ function seedEmpty(input: SignUpInput, now: number): MockDb {
     plan: { name: plan.name, maxBranches: plan.maxBranches },
     boticaCode: input.code,
     account: { status: "trial", trialEndsAt: limaDay(now + TRIAL_DAYS * DAY), modules: [...plan.modules] },
+    payments: [],
     setup: { done: [] },
     billing: { status: "sin_configurar", environment: null, ruc: null, ubigeo: null, solUser: null, certificateName: null, configuredAt: null },
     // Sin PIN de mostrador todavía: el dueño ingresa con correo y contraseña. Un PIN vacío nunca coincide.
@@ -1275,6 +1289,13 @@ export function createMockClient(): ApiClient {
       currentUser();
       const a = get().account;
       return { ...a, status: effectiveStatus(a, limaDay(Date.now())), modules: [...a.modules] };
+    },
+    async listAccountPayments(query: PageQuery = {}): Promise<Page<Payment>> {
+      await wait(120);
+      requireAdmin(currentUser(), "los pagos de la suscripción");
+      // La botica no ve a qué operador de Digi!HME lo registró.
+      const page = paginate(sortPayments(get().payments), query);
+      return { ...page, items: page.items.map(({ boticaCode: _code, registeredBy: _by, ...p }) => p) };
     },
     async logout() {
       const token = tokenStore.get();

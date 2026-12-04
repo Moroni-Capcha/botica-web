@@ -152,8 +152,8 @@ export function filterTenants(list: TenantSummary[], { q, status }: { q?: string
   return list.filter((t) => (!status || t.status === status) && (!needle || plain(t.name).includes(needle) || plain(t.code).includes(needle)));
 }
 
-/** Estado a mostrar de una cuenta guardada: calcula si la prueba ya venció. */
-export const tenantStatus = (account: Pick<Account, "status" | "trialEndsAt">, today: string): AccountStatus => effectiveStatus(account, today);
+/** Estado a mostrar de una cuenta guardada: calcula si la prueba ya venció y la gracia de pago (ver `effectiveStatus`). */
+export const tenantStatus = (account: Pick<Account, "status" | "trialEndsAt" | "renewsAt">, today: string): AccountStatus => effectiveStatus(account, today);
 
 /** "hace 5 min", "hace 3 h", "ayer", "hace 12 días", "nunca": para la columna de última actividad. */
 export function activityLabel(iso: string | null, now: number): string {
@@ -194,6 +194,7 @@ export const HISTORY_LABEL: Record<TenantHistoryAction, string> = {
   prueba_extendida: "Prueba extendida",
   cuenta_suspendida: "Cuenta suspendida",
   cuenta_reactivada: "Cuenta reactivada",
+  pago_registrado: "Pago registrado",
 };
 
 export const isTenantHistoryAction = (action: string): action is TenantHistoryAction => action in HISTORY_LABEL;

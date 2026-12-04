@@ -1,0 +1,51 @@
+/**
+ * Pagos de la suscripción (cobro manual hoy, pasarela después). Reglas puras: el backend debería aplicar los mismos casos
+ * (ver "Pagos de la suscripción" en docs/API.md). La renovación de la cuenta está en `account.ts` (`renewalAfterPayment`).
+ */
+import type { Payment, PaymentInput, SubscriptionPaymentMethod } from "@/lib/api/types";
+import { round2 } from "./pharmacy";
+
+export const PAYMENT_MIN_MONTHS = 1;
+export const PAYMENT_MAX_MONTHS = 12;
+export const REFERENCE_MAX = 60;
+
+export const PAYMENT_METHODS: readonly SubscriptionPaymentMethod[] = ["transferencia", "yape", "deposito", "otro"];
+
+export const PAYMENT_METHOD_LABEL: Record<SubscriptionPaymentMethod, string> = { transferencia: "Transferencia", yape: "Yape", deposito: "Depósito", otro: "Otro" };
+
+/** Monto sugerido: precio mensual con IGV por los meses, en soles con 2 decimales. */
+export const suggestedAmount = (priceMonthlyWithIgv: number, months: number): number => round2(priceMonthlyWithIgv * months);
+
+export type PaymentCheck =
+  | { ok: true; input: Required<Omit<PaymentInput, "reference">> & { reference?: string } }
+  | { ok: false; code: "DATOS_INVALIDOS"; message: string; status: 400 };
+
+const isRealDay = (s: string): boolean => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const [y = 0, m = 0, d = 0] = s.split("-").map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+};
+
+/**
+ * Valida un pago y lo devuelve normalizado (monto con `round2`, referencia sin espacios sobrantes, `paidOn` por defecto hoy).
+ * `today` es el día local de Lima (YYYY-MM-DD). La referencia es texto libre, pero nunca números de cuenta ni de tarjeta:
+ * 13 o más dígitos seguidos (con o sin espacios y guiones) se rechazan.
+ */
+export function checkPaymentInput(input: PaymentInput, today: string): PaymentCheck {
+  const err = (message: string): PaymentCheck => ({ ok: false, code: "DATOS_INVALIDOS", message, status: 400 });
+  if (!Number.isInteger(input.months) || input.months < PAYMENT_MIN_MONTHS || input.months > PAYMENT_MAX_MONTHS) return err(`Elige de ${PAYMENT_MIN_MONTHS} a ${PAYMENT_MAX_MONTHS} meses.`);
+  if (!PAYMENT_METHODS.includes(input.method)) return err("Elige cómo pagó.");
+  if (typeof input.amount !== "number" || !Number.isFinite(input.amount) || round2(input.amount) <= 0) return err("Escribe un monto mayor que cero.");
+  const reference = (input.reference ?? "").trim();
+  if (reference.length > REFERENCE_MAX) return err(`La referencia admite hasta ${REFERENCE_MAX} caracteres.`);
+  if (/\d{13,}/.test(reference.replace(/[\s-]/g, ""))) return err("No escribas números de cuenta ni de tarjeta: solo el número de operación.");
+  const paidOn = input.paidOn ?? today;
+  if (!isRealDay(paidOn)) return err("Escribe la fecha del pago.");
+  if (paidOn > today) return err("La fecha del pago no puede ser futura.");
+  return { ok: true, input: { months: input.months, method: input.method, amount: round2(input.amount), paidOn, ...(reference ? { reference } : {}) } };
+}
+
+/** Del más reciente al más antiguo: por día de pago y, a igual día, por el momento en que se registró (y su id, para un orden estable). */
+export const sortPayments = <T extends Pick<Payment, "paidOn" | "createdAt" | "id">>(list: readonly T[]): T[] =>
+  [...list].sort((a, b) => b.paidOn.localeCompare(a.paidOn) || b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id, "en", { numeric: true }));

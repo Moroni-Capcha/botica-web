@@ -10,7 +10,7 @@ import type {
   AccountInput, BranchCreateInput, BranchCreated, Plan, BranchInput, BranchSeries, RulesInput, StaffAccount,
   StaffSummary, Supplier, SupplierInput, Transfer, TransferAskRequest, TransferSendRequest, User, BranchId, WriteOffRequest,
   CreditNote, CreditNoteRequest, Voucher, VoidRequest, SaleSyncRequest, SaleSyncResponse,
-  AuditEntry, AuditQuery, CustomersQuery, Page, PlatformMetrics, PlatformSession, CreateTenantInput, CreateTenantResult, TenantAction, TenantDetail, TenantPage, TenantSummary, TenantsQuery,
+  AuditEntry, AuditQuery, CustomersQuery, Page, PageQuery, Payment, PaymentInput, RegisterPaymentResult, PlatformMetrics, PlatformSession, CreateTenantInput, CreateTenantResult, TenantAction, TenantDetail, TenantPage, TenantSummary, TenantsQuery,
 } from "./types";
 
 export interface PublicConfig {
@@ -68,6 +68,11 @@ export interface ApiClient {
   changePassword(input: ChangePasswordInput): Promise<void>;
   /** Estado de la cuenta y módulos del plan. Lo puede leer cualquier sesión (el aviso se muestra a todos). */
   getAccount(): Promise<Account>;
+  /**
+   * Pagos de la suscripción de la botica, del más reciente al más antiguo, por páginas (solo administrador; funciona aun con la cuenta suspendida).
+   * Sin `boticaCode` ni `registeredBy`. SIN_PERMISO (403) para un encargado.
+   */
+  listAccountPayments(query?: PageQuery): Promise<Page<Payment>>;
 
   /* Primera configuración (solo administrador) */
   getSetup(): Promise<Setup>;
@@ -221,4 +226,11 @@ export interface PlatformClient {
   createTenant(input: CreateTenantInput): Promise<CreateTenantResult>;
   /** Cambiar de plan, extender la prueba, suspender o reactivar. Devuelve la botica ya actualizada. */
   updateTenant(code: string, input: TenantAction): Promise<TenantSummary>;
+  /**
+   * Registra un pago de la suscripción y renueva la cuenta (queda activa). Devuelve el pago y la botica ya actualizada.
+   * DATOS_INVALIDOS (400) o BOTICA_NO_ENCONTRADA (404).
+   */
+  registerPayment(code: string, input: PaymentInput): Promise<RegisterPaymentResult>;
+  /** Pagos de una botica, del más reciente al más antiguo, por páginas. BOTICA_NO_ENCONTRADA (404). */
+  listPayments(code: string, query?: PageQuery): Promise<Page<Payment>>;
 }
