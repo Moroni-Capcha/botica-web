@@ -530,7 +530,7 @@ Cosas que no se pudieron confirmar con el código ni con `API.md`. Cada una trae
 12. **Cuentas de operador de la plataforma:** no existe endpoint para crearlas (solo la del mock). ¿Se siembran por script?
 13. **Zona horaria de los instantes:** el mock guarda UTC (`toISOString`) y `API.md` muestra `-05:00`. ¿Se acepta UTC con `Z` siempre?
 14. **Paginar comprobantes y reportes:** `API.md` dice "cuando el volumen lo pida". ¿Con qué volumen se decide y quién cambia el front?
-15. ~~**Cobro del plan**~~ Resuelta en parte: el cobro manual está implementado (`POST/GET /platform/tenants/:code/payments`, ver "Pagos de la suscripción" en `API.md`). Queda pendiente la pasarela y su proveedor; el pago ya trae `source` (`manual` | `gateway`) para enchufarla sin cambiar el contrato.
+15. ~~**Cobro del plan**~~ Resuelta en parte: el cobro manual está implementado (`POST/GET /platform/tenants/:code/payments`, ver "Pagos de la suscripción" en `API.md`). Queda pendiente la pasarela y su proveedor; el pago ya trae `source` (`manual` | `gateway`) para enchufarla sin cambiar el contrato. Cómo paga la botica (`GET /account/payment-info`) sale de la variable de entorno `PLAN_PAYMENT_METHODS` del servidor (arreglo JSON de `{label, detail}`); nunca se guarda en el repositorio.
 
 **Contacto (llenar):**
 

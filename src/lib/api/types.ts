@@ -1143,6 +1143,19 @@ export interface Payment {
   createdAt: string; // ISO
 }
 
+/** Una forma de pagar que la botica ve en Ajustes (la configura Digi!HME en el servidor). Texto libre, sin datos de clientes. */
+export interface PaymentMethodInfo {
+  /** Nombre corto: "Yape", "Transferencia". */
+  label: string;
+  /** Titular y número, o lo que la botica necesita para pagar. */
+  detail: string;
+}
+
+/** Cómo pagar: lista vacía si el servidor no la tiene configurada. */
+export interface PaymentInfo {
+  methods: PaymentMethodInfo[];
+}
+
 /** Lo que el operador registra al cobrar. */
 export interface PaymentInput {
   months: number;

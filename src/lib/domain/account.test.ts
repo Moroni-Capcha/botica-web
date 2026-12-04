@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GRACE_DAYS, accountNotice, addMonthsLima, allowedModules, hasModule, daysLeft, effectiveStatus, isReadOnly, limaDay, renewalAfterPayment } from "./account";
+import { GRACE_DAYS, accountNotice, addDaysLima, addMonthsLima, paymentOverdueMessage, allowedModules, hasModule, daysLeft, effectiveStatus, isReadOnly, limaDay, renewalAfterPayment } from "./account";
 
 describe("cuenta", () => {
   it("solo la suspendida es de solo lectura", () => {
@@ -104,6 +104,38 @@ describe("aviso de cuenta", () => {
   });
   it("suspendida es error de solo lectura", () => {
     expect(accountNotice({ status: "suspended" }, today)).toMatchObject({ tone: "error" });
+  });
+  it("vencida por falta de pago dice hasta cuándo pagar; suspendida, que pague", () => {
+    expect(accountNotice({ status: "active", renewsAt: "2026-10-25" }, today)).toMatchObject({ tone: "warn", message: expect.stringContaining("Paga antes del 1 de noviembre de 2026") });
+    expect(accountNotice({ status: "active", renewsAt: "2026-10-20" }, today)).toMatchObject({ tone: "error", message: "Tu cuenta está en solo lectura por falta de pago. Paga y Digi!HME la reactiva." });
+  });
+});
+
+describe("mensaje de pago vencido", () => {
+  const today = "2026-10-28";
+  it("no dice nada hasta que pasa el día de renovación", () => {
+    expect(paymentOverdueMessage({ status: "active", renewsAt: today }, today)).toBeNull();
+    expect(paymentOverdueMessage({ status: "active", renewsAt: "2026-11-30" }, today)).toBeNull();
+    expect(paymentOverdueMessage({ status: "active" }, today)).toBeNull();
+  });
+  it("un día después de renewsAt ya está vencida, con la fecha límite a 7 días", () => {
+    expect(paymentOverdueMessage({ status: "active", renewsAt: "2026-10-27" }, today)).toBe("Tu plan venció el 27 de octubre de 2026. Paga antes del 3 de noviembre de 2026 para no pasar a solo lectura.");
+  });
+  it("a 7 días sigue vencida y a 8 pasa a solo lectura", () => {
+    expect(paymentOverdueMessage({ status: "active", renewsAt: "2026-10-21" }, today)).toContain("Paga antes del 28 de octubre de 2026");
+    expect(paymentOverdueMessage({ status: "active", renewsAt: "2026-10-20" }, today)).toBe("Tu cuenta está en solo lectura por falta de pago. Paga y Digi!HME la reactiva.");
+  });
+  it("también con el estado que ya calculó el servidor", () => {
+    expect(paymentOverdueMessage({ status: "overdue", renewsAt: "2026-10-27" }, today)).toContain("Tu plan venció el 27 de octubre");
+    expect(paymentOverdueMessage({ status: "suspended", renewsAt: "2026-10-01" }, today)).toContain("falta de pago");
+  });
+  it("la prueba y la pausa de un operador dentro de la gracia no cambian", () => {
+    expect(paymentOverdueMessage({ status: "trial", trialEndsAt: "2026-10-01", renewsAt: "2026-10-10" }, today)).toBeNull();
+    expect(paymentOverdueMessage({ status: "suspended", renewsAt: "2026-10-25" }, today)).toBeNull();
+    expect(accountNotice({ status: "trial", trialEndsAt: "2026-10-01" }, today)?.message).toBe("Tu plan está vencido. Regulariza el pago para no perder el acceso.");
+  });
+  it("suma días de calendario", () => {
+    expect(addDaysLima("2026-12-28", 7)).toBe("2027-01-04");
   });
 });
 

@@ -8,7 +8,7 @@ import type {
   SalesReportLine, AttendanceMark, AttendanceSettings, KioskWorker, Worker, CustomerPurchase, CustomerInput,
   Branch, CashClosing, CashMovement, CashSession, Customer, CustomerSummary, ExpiryThresholds, KardexEntry, Lot, MoveType, Product, ProductInput, ProductVelocity, Purchase, PurchasingSettings, Sale, SaleRequest, Session,
   StaffSummary, Supplier, SupplierInput, Transfer, TransferItem, User, Role, StaffAccount, AccountInput, BranchInput, RulesInput, Pharmacy, Plan, Account, AccountStatus, BoticaPublic, PlanOffer, SignUpInput, Setup, SetupStep, BillingSettings,
-  CreditNote, ElectronicState, Voucher, VoidInfo, SaleSyncResult, AuditEntry, AuditQuery, Page, PageQuery, Payment,
+  CreditNote, ElectronicState, Voucher, VoidInfo, SaleSyncResult, AuditEntry, AuditQuery, Page, PageQuery, Payment, PaymentInfo,
 } from "../types";
 import { SYNC_BATCH_MAX } from "@/lib/domain/offline-sales";
 import { auditRangeError } from "@/lib/domain/audit";
@@ -1300,6 +1300,12 @@ export function createMockClient(): ApiClient {
       // La botica no ve a qué operador de Digi!HME lo registró.
       const page = paginate(sortPayments(get().payments), query);
       return { ...page, items: page.items.map(({ boticaCode: _code, registeredBy: _by, ...p }) => p) };
+    },
+    async getPaymentInfo(): Promise<PaymentInfo> {
+      await wait(60);
+      requireAdmin(currentUser(), "cómo pagar el plan");
+      // Datos de ejemplo, no reales: en producción los configura Digi!HME en el servidor.
+      return { methods: [{ label: "Yape", detail: "Número de ejemplo 900 000 000" }, { label: "Transferencia", detail: "Cuenta de ejemplo, no real" }] };
     },
     async logout() {
       const token = tokenStore.get();

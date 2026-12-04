@@ -3,7 +3,7 @@ import type { ApiClient, BranchStock, NewCustomer, PlatformClient, PublicConfig 
 import { ApiError, isSessionExpiry } from "./errors";
 import type { BillingSettings, BillingSettingsRequest, PlanOffer, SignUpInput, ChangePasswordInput, Setup, SetupStep, Account, AccountInput, BoticaPublic, Branch, BranchCreateInput, BranchCreated, BranchInput, BranchSeries, Pharmacy, RulesInput, StaffAccount, SalesReportLine, ContactRequest, CustomerInput, CustomerPurchase, CustomerSummary, RefillInfo, Dashboard, AttendanceMark, ClockRequest, KioskWorker, ManualMarkRequest, Worker, WorkerInput } from "./types";
 import type { ApiErrorBody, BranchId, CashCloseRequest, CashClosing, CashMovement, CashMovementRequest, CashSession, CashSummary, Customer, Kardex, Lot, Product, ProductInput, ProductVelocity, Purchase, PurchaseRequest, Supplier, SupplierInput, Transfer, TransferAskRequest, TransferSendRequest, Sale, SaleRequest, Session, StaffSummary, User, WriteOffRequest } from "./types";
-import type { CreditNote, CreditNoteRequest, Voucher, VoidRequest, SaleSyncRequest, SaleSyncResponse, AuditEntry, AuditQuery, CustomersQuery, Page, PageQuery, Payment, PaymentInput, RegisterPaymentResult, PlatformMetrics, PlatformSession, CreateTenantInput, CreateTenantResult, TenantAction, TenantDetail, TenantPage, TenantSummary, TenantsQuery } from "./types";
+import type { CreditNote, CreditNoteRequest, Voucher, VoidRequest, SaleSyncRequest, SaleSyncResponse, AuditEntry, AuditQuery, CustomersQuery, Page, PageQuery, Payment, PaymentInfo, PaymentInput, RegisterPaymentResult, PlatformMetrics, PlatformSession, CreateTenantInput, CreateTenantResult, TenantAction, TenantDetail, TenantPage, TenantSummary, TenantsQuery } from "./types";
 import { tenantStore } from "./tenant";
 import { platformTokenStore, tokenStore, type TokenStore } from "./token";
 import { connection } from "./connection";
@@ -92,6 +92,7 @@ export function createHttpClient(baseUrl: string): ApiClient {
     changePassword: (input: ChangePasswordInput) => request<void>("POST", "/auth/change-password", input),
     getAccount: () => request<Account>("GET", "/account"),
     listAccountPayments: ({ page, pageSize }: PageQuery = {}) => request<Page<Payment>>("GET", `/account/payments${q({ ...(page ? { page: String(page) } : {}), ...(pageSize ? { pageSize: String(pageSize) } : {}) })}`),
+    getPaymentInfo: () => request<PaymentInfo>("GET", "/account/payment-info"),
     listPlans: () => request<PlanOffer[]>("GET", "/public/plans"),
     signUp: (input: SignUpInput) => request<Session>("POST", "/public/signup", input),
     getSetup: () => request<Setup>("GET", "/setup"),

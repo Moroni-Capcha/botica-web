@@ -10,7 +10,7 @@ import type {
   AccountInput, BranchCreateInput, BranchCreated, Plan, BranchInput, BranchSeries, RulesInput, StaffAccount,
   StaffSummary, Supplier, SupplierInput, Transfer, TransferAskRequest, TransferSendRequest, User, BranchId, WriteOffRequest,
   CreditNote, CreditNoteRequest, Voucher, VoidRequest, SaleSyncRequest, SaleSyncResponse,
-  AuditEntry, AuditQuery, CustomersQuery, Page, PageQuery, Payment, PaymentInput, RegisterPaymentResult, PlatformMetrics, PlatformSession, CreateTenantInput, CreateTenantResult, TenantAction, TenantDetail, TenantPage, TenantSummary, TenantsQuery,
+  AuditEntry, AuditQuery, CustomersQuery, Page, PageQuery, Payment, PaymentInfo, PaymentInput, RegisterPaymentResult, PlatformMetrics, PlatformSession, CreateTenantInput, CreateTenantResult, TenantAction, TenantDetail, TenantPage, TenantSummary, TenantsQuery,
 } from "./types";
 
 export interface PublicConfig {
@@ -73,6 +73,8 @@ export interface ApiClient {
    * Sin `boticaCode` ni `registeredBy`. SIN_PERMISO (403) para un encargado.
    */
   listAccountPayments(query?: PageQuery): Promise<Page<Payment>>;
+  /** Cómo pagar el plan (lo configura Digi!HME en el servidor). Solo administrador; funciona aun con la cuenta suspendida. SIN_PERMISO (403) para un encargado. */
+  getPaymentInfo(): Promise<PaymentInfo>;
 
   /* Primera configuración (solo administrador) */
   getSetup(): Promise<Setup>;

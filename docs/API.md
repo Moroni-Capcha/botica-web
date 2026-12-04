@@ -828,6 +828,8 @@ Hoy el cobro es **manual**: la botica paga por transferencia, Yape o depósito y
 
 `GET /platform/tenants/:code/payments?page=1&pageSize=25` → `Page<Payment>` (ver "Paginación en el servidor"): los pagos de esa botica, del más reciente al más antiguo (por `paidOn` y, a igual día, por `createdAt`). Siempre por páginas. `404 BOTICA_NO_ENCONTRADA`. La botica ve los suyos, sin `boticaCode` ni `registeredBy`, en `GET /account/payments`.
 
+`GET /account/payment-info` → `{ "methods": PaymentMethodInfo[] }` con `PaymentMethodInfo = { "label": string, "detail": string }`: cómo paga la botica su plan (por ejemplo `{ "label": "Yape", "detail": "Titular y número" }`). Solo el administrador (`403 SIN_PERMISO` para un encargado, `401` sin sesión) y es una lectura, así que funciona con la cuenta en cualquier estado, también suspendida. Los datos **no viven en el repositorio ni en la base**: el operador los configura en el servidor con la variable de entorno `PLAN_PAYMENT_METHODS` (un arreglo JSON de `{label, detail}`; hasta 6, `label` de hasta 40 caracteres y `detail` de hasta 200). Si no está configurada o es inválida responde `{ "methods": [] }` y el front muestra "Pide a Digi!HME los datos para pagar.". Ajustes > Plan y facturación muestra esta lista ("Cómo pagar"), el historial de `GET /account/payments` ("Mis pagos") y, para una cuenta vencida con `renewsAt`, hasta qué día pagar (`renewsAt` + 7 días, `paymentOverdueMessage` en `account.ts`).
+
 `GET /platform/tenants/:code` → `TenantDetail`: el detalle de solo lectura de una botica para el soporte de Digi!HME (se abre desde el nombre de la botica en la lista). Mismo token de operador, sin `X-Botica`. `404 BOTICA_NO_ENCONTRADA` si el código no existe.
 
 ```json

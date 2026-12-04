@@ -81,11 +81,36 @@ export interface AccountNotice {
   message: string;
 }
 
+/** Suma `n` días a un día local YYYY-MM-DD. */
+export const addDaysLima = (day: string, n: number): string => isoDay(utcDay(day) + n * DAY);
+
+/** "4 de diciembre de 2026" para un día local YYYY-MM-DD. */
+export const formatDayLong = (day: string): string => new Intl.DateTimeFormat("es-PE", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
+
+/** Último día para pagar sin pasar a solo lectura: `renewsAt` + `GRACE_DAYS`. */
+export const graceDeadline = (renewsAt: string): string => addDaysLima(renewsAt, GRACE_DAYS);
+
+/**
+ * Frase de una cuenta que no pagó a tiempo (vencida con gracia o suspendida por falta de pago), o `null`
+ * (prueba, activa, o un estado que no viene de un pago vencido: se usan los textos de siempre).
+ * Sirve tanto con el estado guardado como con el ya calculado por el servidor.
+ */
+export function paymentOverdueMessage(account: Pick<Account, "status" | "trialEndsAt" | "renewsAt">, today: string): string | null {
+  const { renewsAt } = account;
+  if (!renewsAt || account.status === "trial" || daysLeft(today, renewsAt) <= 0) return null;
+  const status = effectiveStatus(account, today);
+  if (status === "overdue") return `Tu plan venció el ${formatDayLong(renewsAt)}. Paga antes del ${formatDayLong(graceDeadline(renewsAt))} para no pasar a solo lectura.`;
+  // Suspendida dentro de los días de gracia = la pausó un operador, no es falta de pago.
+  if (status === "suspended" && daysLeft(today, renewsAt) > GRACE_DAYS) return "Tu cuenta está en solo lectura por falta de pago. Paga y Digi!HME la reactiva.";
+  return null;
+}
+
 /** Aviso a mostrar arriba en toda la app. Una cuenta activa no muestra nada. */
 export function accountNotice(account: Pick<Account, "status" | "trialEndsAt" | "renewsAt">, today: string): AccountNotice | null {
   const status = effectiveStatus(account, today);
-  if (status === "suspended") return { tone: "error", message: "Tu cuenta está suspendida: puedes mirar todo, pero no registrar cambios (solo lectura)." };
-  if (status === "overdue") return { tone: "warn", message: "Tu plan está vencido. Regulariza el pago para no perder el acceso." };
+  const unpaid = paymentOverdueMessage(account, today);
+  if (status === "suspended") return { tone: "error", message: unpaid ?? "Tu cuenta está suspendida: puedes mirar todo, pero no registrar cambios (solo lectura)." };
+  if (status === "overdue") return { tone: "warn", message: unpaid ?? "Tu plan está vencido. Regulariza el pago para no perder el acceso." };
   if (status === "trial" && account.trialEndsAt) {
     const d = daysLeft(account.trialEndsAt, today);
     return { tone: d <= 3 ? "warn" : "info", message: d === 0 ? "Tu prueba gratis termina hoy." : d === 1 ? "Te queda 1 día de prueba gratis." : `Te quedan ${d} días de prueba gratis.` };

@@ -13,6 +13,8 @@ import type { NewCustomer, AccountInput, BranchCreateInput, BranchInput, Pharmac
 export const qk = {
   config: ["config"] as const,
   account: ["account"] as const,
+  accountPayments: (page: number) => ["account-payments", page] as const,
+  paymentInfo: ["payment-info"] as const,
   plans: ["plans"] as const,
   setup: ["setup"] as const,
   billing: ["billing-settings"] as const,
@@ -55,6 +57,13 @@ export const useStaff = (enabled = true) => useQuery({ queryKey: qk.staff, query
 
 /** Estado de la cuenta y módulos del plan. Se vuelve a leer al volver a la pestaña. Solo con sesión iniciada. */
 export const useAccount = (enabled = true) => useQuery({ queryKey: qk.account, queryFn: api.getAccount, staleTime: 60_000, refetchOnWindowFocus: true, enabled });
+
+/** Pagos de la suscripción de la botica (solo administrador), del más reciente al más antiguo, por páginas. */
+export const useAccountPayments = (page = 1, enabled = true) =>
+  useQuery({ queryKey: qk.accountPayments(page), queryFn: () => api.listAccountPayments({ page }), staleTime: 30_000, placeholderData: (prev) => prev, enabled });
+
+/** Cómo pagar el plan (lo configura Digi!HME en el servidor). Solo administrador. */
+export const usePaymentInfo = (enabled = true) => useQuery({ queryKey: qk.paymentInfo, queryFn: api.getPaymentInfo, staleTime: 5 * 60_000, enabled });
 
 /** ¿El plan incluye el módulo? Mientras la cuenta no llega se asume que sí (como el menú). `known` dice si ya llegó. */
 export function usePlanModule(id: string): { included: boolean; known: boolean } {
