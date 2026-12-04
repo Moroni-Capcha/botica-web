@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Check, ChevronRight } from "lucide-react";
+import { Check, ChevronRight, Receipt } from "lucide-react";
 import type { SetupStep } from "@/lib/api";
 import { errorMessage } from "@/lib/api";
 import { useSessionStore } from "@/lib/auth/session-store";
@@ -77,6 +77,17 @@ export function SetupChecklist() {
           );
         })}
       </ul>
+      {!data.billingConfigured && (
+        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-info-border bg-info-bg p-3 text-info-fg">
+          <Receipt className="h-4 w-4 shrink-0" aria-hidden />
+          <p className="min-w-0 flex-1 text-small">
+            <span className="font-semibold">Conecta tu facturación electrónica.</span> Puedes vender desde ya; los comprobantes se envían a SUNAT cuando la conectes.
+          </p>
+          <Link href="/ajustes?tab=facturacion" className={buttonClass("secondary", "sm")}>
+            Conectar <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+          </Link>
+        </div>
+      )}
     </Card>
   );
 }
