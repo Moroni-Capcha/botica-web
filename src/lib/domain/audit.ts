@@ -48,7 +48,7 @@ export const ACTION_GROUPS: { id: string; label: string; actions: { id: AuditAct
   {
     id: "ajustes", label: "Ajustes",
     actions: [
-      { id: "botica_editada", label: "Cambió los datos de la botica" }, { id: "reglas_editadas", label: "Cambió las reglas" }, { id: "local_creado", label: "Creó un local" },
+      { id: "facturacion_configurada", label: "Configuró la facturación electrónica" }, { id: "botica_editada", label: "Cambió los datos de la botica" }, { id: "reglas_editadas", label: "Cambió las reglas" }, { id: "local_creado", label: "Creó un local" },
       { id: "local_editado", label: "Cambió un local" }, { id: "local_desactivado", label: "Desactivó un local" }, { id: "local_activado", label: "Reactivó un local" },
     ],
   },
@@ -65,7 +65,7 @@ export const ACTION_LABEL = Object.fromEntries(ACTION_GROUPS.flatMap((g) => g.ac
 
 export const ENTITY_LABEL: Record<AuditEntity, string> = {
   sesion: "Sesión", venta: "Venta", comprobante: "Comprobante", nota_credito: "Nota de crédito", producto: "Producto", lote: "Lote", compra: "Compra",
-  traslado: "Traslado", caja: "Caja", cuenta: "Cuenta", local: "Local", botica: "Botica", reglas: "Reglas", plan: "Plan", asistencia: "Asistencia", trabajador: "Trabajador",
+  traslado: "Traslado", caja: "Caja", cuenta: "Cuenta", local: "Local", botica: "Botica", facturacion: "Facturación", reglas: "Reglas", plan: "Plan", asistencia: "Asistencia", trabajador: "Trabajador",
 };
 
 const has = (map: object, key: string): boolean => Object.prototype.hasOwnProperty.call(map, key);

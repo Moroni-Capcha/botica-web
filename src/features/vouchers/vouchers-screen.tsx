@@ -1,10 +1,11 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { FileSpreadsheet, FileText, Search, TriangleAlert, X } from "lucide-react";
+import Link from "next/link";
+import { FileSpreadsheet, FileText, Info, Search, TriangleAlert, X } from "lucide-react";
 import type { Product, VoucherStatus } from "@/lib/api/types";
 import { errorMessage } from "@/lib/api";
-import { useConfig, useCreditNotes, useProducts, useResendVoucher, useVouchers, useWritable } from "@/lib/queries";
+import { useConfig, useCreditNotes, useProducts, useResendVoucher, useSetup, useVouchers, useWritable } from "@/lib/queries";
 import { limaDay } from "@/lib/domain/account";
 import { KIND_LABEL, STATUS_LABEL, countByStatus, filterRows, toRows, type RowKind, type VoucherRow } from "@/lib/domain/vouchers";
 import { Button } from "@/components/ui/button";
@@ -61,6 +62,9 @@ export function VouchersScreen() {
   const vouchers = useVouchers(from, to, branchId, !rangeError);
   const notes = useCreditNotes(from, to, branchId, !rangeError);
   const resend = useResendVoucher();
+  // Solo el administrador puede consultar el estado de la facturación; la cuenta de local no ve este aviso.
+  const setup = useSetup(isAdmin);
+  const billingMissing = isAdmin && setup.data?.billingConfigured === false;
 
   const productById = useMemo<Map<number, Product>>(() => new Map((products.data ?? []).map((p) => [p.id, p])), [products.data]);
   const all = useMemo(() => toRows(vouchers.data ?? [], notes.data ?? []), [vouchers.data, notes.data]);
@@ -119,6 +123,16 @@ export function VouchersScreen() {
           </Button>
         </div>
       </div>
+
+      {billingMissing && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-info-border bg-info-bg p-3 text-sm text-info-fg" role="status">
+          <Info className="h-4 w-4 shrink-0" aria-hidden />
+          <span className="min-w-0 flex-1">Todavía no conectaste la facturación electrónica. Tus ventas se guardan y los comprobantes se envían a SUNAT cuando la conectes.</span>
+          <Link href="/ajustes?tab=facturacion" className="shrink-0 font-semibold underline underline-offset-2">
+            Conectar facturación
+          </Link>
+        </div>
+      )}
 
       {rangeError && (
         <p className="rounded-xl border border-warning-border bg-warning-bg p-3 text-sm text-warning-fg" role="alert">

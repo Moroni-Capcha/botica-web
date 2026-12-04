@@ -84,10 +84,11 @@ Cualquier respuesta 4xx o 5xx trae este cuerpo. El front muestra `message` tal c
 | 409 | `CUENTA_PROTEGIDA` | Desactivar tu propia cuenta, quitarte el rol `admin` o dejar la botica sin un administrador activo | Muestra `message` |
 | 409 | `CODIGO_EN_USO` | `POST /public/signup`: el código de botica ya existe | Error en el campo del código |
 | 409 | `CORREO_EN_USO` | `POST /public/signup`: el correo ya es dueño de otra botica | Error en el campo del correo |
+| 409 | `RUC_EN_USO` | `PUT /settings/billing`: ese RUC ya está registrado en el proveedor de facturación | Muestra `message` |
 | 429 | `DEMASIADAS_SOLICITUDES` | Límite de peticiones por conexión (trae `Retry-After` y `details.retryAfterSeconds`) | No cierra la sesión; muestra `message`. En la cola de ventas es reintentable |
 | 5xx | `ERROR_INTERNO` | Falla inesperada del servidor; en `POST /sales/sync` va dentro de `results[].error` | Reintenta sola con espera creciente (cola de ventas) |
 | 503 | `SERVICIO_NO_DISPONIBLE` | `GET /health/ready`: el servicio o la base de datos aún no responden | Reintentable |
-| 503 | `PROVEEDOR_NO_DISPONIBLE` | El proveedor de facturación no responde al comunicar una baja a SUNAT, o ya se agotó el límite de comprobantes de su plan (también en el reenvío de un comprobante o de una nota de crédito; el `message` lo dice: "Se alcanzó el límite de comprobantes del plan…"). No se cambia nada: el comprobante queda como estaba | Muestra `message`; se puede reintentar más tarde (con el límite agotado, tras ampliar el plan) |
+| 503 | `PROVEEDOR_NO_DISPONIBLE` | El proveedor de facturación no responde al comunicar una baja a SUNAT (o al registrar la empresa en `PUT /settings/billing`: no se guarda nada), o ya se agotó el límite de comprobantes de su plan (también en el reenvío de un comprobante o de una nota de crédito; el `message` lo dice: "Se alcanzó el límite de comprobantes del plan…"). No se cambia nada: el comprobante queda como estaba | Muestra `message`; se puede reintentar más tarde (con el límite agotado, tras ampliar el plan) |
 
 **Códigos que solo existen en el front** (el backend no los manda; llevan `status` 0): `SIN_CONEXION` (no se llegó al servidor o se agotó el tiempo) y `RESPUESTA_INCOMPLETA` (el lote de `POST /sales/sync` no confirmó una venta; se reintenta). Si el cuerpo del error no trae `code`, el front usa `HTTP_<status>`. El backend también lo manda cuando una excepción no pasó por `ApiError` (`HTTP_404` con "No se encontró lo que buscas.", `HTTP_405`, etc.), y un 5xx desconocido sale como `ERROR_INTERNO`.
 
@@ -146,7 +147,7 @@ En el mock, el dueño de ejemplo es `dueno@botica-huanuco.pe` con contraseña `C
 - `400 DATOS_INVALIDOS` si falta el nombre (3 a 40 caracteres), el nombre del dueño o el plan no existe.
 - La contraseña se guarda con hash. Después del registro el front manda `X-Botica: <code>` como en cualquier ingreso.
 
-`GET /setup` (solo `admin`) → `Setup` `{ "done": ["botica", "local"] }`: pasos de la primera configuración ya hechos. Pasos, en orden: `botica` (RUC, razón social, dirección fiscal y colores), `local` (datos del primer local), `series` (series de comprobantes), `usuario` (primer usuario de mostrador con PIN), `productos` (importar productos o saltar).
+`GET /setup` (solo `admin`) → `Setup` `{ "done": ["botica", "local"], "billingConfigured": false }`: `billingConfigured` es `true` cuando la facturación de la botica ya está `configurado` (ver `GET /settings/billing`); no es un paso obligatorio, solo sirve para avisar. Pasos de la primera configuración ya hechos. Pasos, en orden: `botica` (RUC, razón social, dirección fiscal y colores), `local` (datos del primer local), `series` (series de comprobantes), `usuario` (primer usuario de mostrador con PIN), `productos` (importar productos o saltar).
 
 `POST /setup/steps/:step` (solo `admin`) → `Setup`. Marca el paso como hecho (idempotente). `400 DATOS_INVALIDOS` si el paso no existe. Una botica ya configurada (o creada antes de esta función) devuelve todos los pasos hechos.
 
@@ -557,6 +558,32 @@ Todo es solo para el administrador (`403 SIN_PERMISO`). Los datos de la botica, 
 
 `PUT /settings/pharmacy` con `Pharmacy` → `Pharmacy`. `Pharmacy` trae `legalName` (razón social, hasta 100 caracteres) y `fiscalAddress` (dirección fiscal, hasta 120); ambos son opcionales y vacío significa "aún no configurado": el ticket de 80 mm imprime entonces `name` y la dirección del local. Nombre de 3 a 40 caracteres, lema hasta 60, RUC de 11 dígitos que empiece en 10 o 20, colores `#RRGGBB` (se guardan en mayúsculas). El color principal debe tener contraste de al menos 4,5 con texto blanco (fórmula WCAG), porque va de fondo en botones y barra lateral.
 
+**Facturación electrónica (SUNAT) de la botica.** Cada botica registra su propia empresa ante el proveedor de facturación; el backend guarda solo las credenciales que devuelve el proveedor (cifradas) y **nunca** la clave SOL, el certificado ni su contraseña: no se guardan, no se registran en logs ni en la auditoría. Módulo `ajustes`, solo `admin` (`403 SIN_PERMISO` para una cuenta de local) y con la cuenta suspendida la escritura responde `403 CUENTA_SUSPENDIDA`. Las validaciones están en `src/lib/domain/billing-settings.ts` (pruebas en `billing-settings.test.ts`); conviene que el backend use los mismos casos.
+
+`GET /settings/billing` → `BillingSettings`:
+
+```json
+{ "status": "configurado", "environment": "beta", "ruc": "20609876543", "ubigeo": "150101", "solUser": "MODDATOS", "certificateName": "certificado.pfx", "configuredAt": "2026-12-03T15:20:00.000Z" }
+```
+
+- `status`: `"sin_configurar"` o `"configurado"`. Sin configurar, `environment`, `ruc`, `ubigeo`, `solUser`, `certificateName` y `configuredAt` son `null`.
+- `environment`: `"beta"` (pruebas) o `"production"`. Producción requiere la licencia del proveedor de facturación (decisión comercial, no de código).
+- Nunca devuelve la clave SOL, el certificado, la contraseña del certificado ni las credenciales del proveedor.
+
+`PUT /settings/billing` con `BillingSettingsRequest` → `BillingSettings` (el estado ya guardado):
+
+```json
+{ "ubigeo": "150101", "solUser": "MODDATOS", "solPassword": "…", "certificate": { "name": "certificado.pfx", "base64": "MIIK…" }, "certificatePassword": "…", "environment": "beta" }
+```
+
+- `ubigeo`: 6 dígitos (distrito del domicilio fiscal). `solUser`: 3 a 20 caracteres. `solPassword`: 1 a 50. `certificate.name` termina en `.pfx` o `.p12` (sin distinguir mayúsculas) y `certificate.base64` es el archivo en base64 (JSON simple, sin multipart; el backend sube el límite del cuerpo solo en esta ruta, unos 256 kb). `certificatePassword`: 1 a 100. `environment`: `beta` o `production`.
+- El **RUC, la razón social y la dirección fiscal no se envían**: el backend los lee de los datos de la botica (`PUT /settings/pharmacy`). Si el RUC falta o no es válido (11 dígitos que empiecen en 10 o 20) responde `400 DATOS_INVALIDOS` con un `message` que pide completar primero Ajustes > Botica.
+- **Un segundo `PUT` no es error:** si la botica ya está `configurado`, actualiza la clave SOL, el certificado y el ambiente de la misma empresa (no hay `409 ESTADO_INVALIDO`). Si el RUC de la botica cambió desde el registro, se registra como una empresa nueva.
+- Errores: `400 DATOS_INVALIDOS` (campo con formato inválido, certificado ilegible o vencido, contraseña del certificado incorrecta, ubigeo inválido, RUC faltante; el `message` dice cuál, en español claro), `409 RUC_EN_USO` (ese RUC ya está registrado en el proveedor de facturación), `503 PROVEEDOR_NO_DISPONIBLE` (el proveedor no responde; no se guarda nada y se puede reintentar) y `403 SIN_PERMISO` / `403 CUENTA_SUSPENDIDA`.
+- Auditoría: `facturacion_configurada` (entidad `facturacion`; `after`: `ruc`, `environment`; **nunca** secretos).
+- **Mientras no esté configurada**, las ventas se completan igual y sus comprobantes quedan `pendiente`; se envían solos a SUNAT cuando la botica termina de configurar su facturación.
+- `GET /setup` agrega `billingConfigured: boolean` (ver "Registro y primera configuración"). `GET /public/config` **no** trae nada de facturación.
+
 **Locales.** `GET /public/config` trae `branches` (solo activos: donde se vende, se traslada y se elige), `closedBranches` (desactivados, solo para nombrarlos en el historial) y `plan`: `{ "name": "Plan Crece", "maxBranches": 3, "modules": ["panel", "pos"] }`, que define Digi!HME según lo contratado. Cada `Branch` lleva `active`.
 
 `POST /settings/branches` con `BranchCreateInput` → `{ branch, account }` (201):
@@ -694,7 +721,7 @@ Pantalla `Auditoría` (módulo `auditoria`, solo `admin`, incluido desde el Plan
 | Caja | `caja_abierta`, `caja_cerrada`, `movimiento_caja` |
 | Cuentas | `cuenta_creada`, `cuenta_editada` (incluye cambios de rol, local, estado y PIN) |
 | Personal y asistencia | `marca_manual` (entidad `asistencia`; `entityLabel` = nombre del trabajador; `after`: `type`, `at`, `reason`), `trabajador_creado` y `trabajador_editado` (entidad `trabajador`; claves `name`, `role`, `branch`, `start`, `end`, `days` como `1,2,3` con 0 = domingo, `active`; de un cambio de PIN solo queda `pinChanged: true`) |
-| Ajustes | `botica_editada`, `reglas_editadas`, `local_creado`, `local_editado`, `local_desactivado`, `local_activado` |
+| Ajustes | `facturacion_configurada` (entidad `facturacion`; `after`: `ruc`, `environment`; nunca la clave SOL ni el certificado), `botica_editada`, `reglas_editadas`, `local_creado`, `local_editado`, `local_desactivado`, `local_activado` |
 | Digi!HME | `plan_cambiado`, `prueba_extendida`, `cuenta_suspendida`, `cuenta_reactivada` (con el motivo en `after.reason`) |
 
 - La marcación pública del equipo del local (`POST /attendance/clock`) **no** se registra: no hay sesión y cada marca ya es su propio registro. Una edición de trabajador que no cambia nada no deja entrada.

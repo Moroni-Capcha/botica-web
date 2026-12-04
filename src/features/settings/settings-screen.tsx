@@ -23,10 +23,11 @@ import { cn } from "@/lib/cn";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { useBranchLots } from "@/features/shared/branch-scope";
 import { PlanBilling } from "./plan-billing";
+import { BillingTab } from "./billing-form";
 import { AccountDialog } from "./account-dialog";
 import { CloseBranchDialog, NewBranchDialog } from "./branch-dialogs";
 
-type Tab = "botica" | "locales" | "cuentas" | "reglas" | "plan";
+type Tab = "botica" | "locales" | "cuentas" | "reglas" | "plan" | "facturacion";
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export function SettingsScreen() {
@@ -36,7 +37,7 @@ export function SettingsScreen() {
   // Enlaces desde el aviso de cuenta y la primera configuración: /ajustes?tab=plan, ?tab=locales… (se lee en el cliente para no exigir Suspense).
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
-    if (t === "plan" || t === "botica" || t === "locales" || t === "cuentas" || t === "reglas") setTab(t);
+    if (t === "plan" || t === "botica" || t === "locales" || t === "cuentas" || t === "reglas" || t === "facturacion") setTab(t);
   }, []);
 
   if (!isAdmin) {
@@ -75,6 +76,7 @@ export function SettingsScreen() {
           { id: "cuentas", label: "Cuentas y PIN" },
           { id: "reglas", label: "Reglas" },
           { id: "plan", label: "Plan y facturación" },
+          { id: "facturacion", label: "Facturación" },
         ]}
       />
       {!c ? (
@@ -89,6 +91,8 @@ export function SettingsScreen() {
         <Accounts branches={c.branches} closed={c.closedBranches} />
       ) : tab === "plan" ? (
         <PlanBilling config={c} />
+      ) : tab === "facturacion" ? (
+        <BillingTab onGoPharmacy={() => setTab("botica")} />
       ) : (
         <RulesForm key={JSON.stringify([c.expiry, c.purchasing, c.attendance])} config={c} />
       )}

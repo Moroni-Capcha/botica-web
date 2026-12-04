@@ -7,6 +7,7 @@ import type { SetupStep, ClockRequest, ContactRequest, CustomerInput, ManualMark
 import type { CreditNote, CreditNoteRequest, Voucher, VoidRequest } from "@/lib/api";
 import type { BranchId, CashCloseRequest, CashMovementRequest, Lot, Product, ProductInput, PurchaseRequest, SaleRequest, Supplier, SupplierInput, Transfer, TransferAskRequest, TransferSendRequest, WriteOffRequest } from "@/lib/api";
 import type { AuditQuery, TenantAction, TenantsQuery } from "@/lib/api";
+import type { BillingSettingsRequest } from "@/lib/api";
 import type { NewCustomer, AccountInput, BranchCreateInput, BranchInput, Pharmacy, RulesInput, PublicConfig } from "@/lib/api";
 
 export const qk = {
@@ -14,6 +15,7 @@ export const qk = {
   account: ["account"] as const,
   plans: ["plans"] as const,
   setup: ["setup"] as const,
+  billing: ["billing-settings"] as const,
   staff: ["staff"] as const,
   products: ["products"] as const,
   lots: (b: BranchId) => ["lots", b] as const,
@@ -68,6 +70,22 @@ export const useSetup = (enabled = true) => useQuery({ queryKey: qk.setup, query
 export function useCompleteSetupStep() {
   const qc = useQueryClient();
   return useMutation({ mutationFn: (step: SetupStep) => api.completeSetupStep(step), onSuccess: (setup) => qc.setQueryData(qk.setup, setup) });
+}
+
+/** Estado de la facturación electrónica de la botica. Solo para el administrador; nunca trae secretos. */
+export const useBillingSettings = (enabled = true) => useQuery({ queryKey: qk.billing, queryFn: api.getBillingSettings, staleTime: 30_000, enabled });
+
+/** Guarda la facturación. Los secretos viajan solo en la petición: no entran a la caché ni a ninguna clave de consulta. */
+export function useUpdateBillingSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: BillingSettingsRequest) => api.updateBillingSettings(input),
+    onSuccess: (billing) => {
+      qc.setQueryData(qk.billing, billing);
+      void qc.invalidateQueries({ queryKey: qk.setup });
+      void qc.invalidateQueries({ queryKey: ["vouchers"] });
+    },
+  });
 }
 
 /** false cuando la cuenta está suspendida (solo lectura). Mientras no se sabe el estado, se permite escribir. */

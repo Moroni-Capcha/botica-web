@@ -93,6 +93,32 @@ export type SetupStep = "botica" | "local" | "series" | "usuario" | "productos";
 
 export interface Setup {
   done: SetupStep[];
+  /** La facturación electrónica de la botica ya está configurada (solo sirve para avisar). */
+  billingConfigured: boolean;
+}
+
+export type BillingEnvironment = "beta" | "production";
+
+/** Estado de la facturación electrónica (SUNAT) de la botica. Nunca trae la clave SOL, el certificado ni credenciales del proveedor. */
+export interface BillingSettings {
+  status: "sin_configurar" | "configurado";
+  environment: BillingEnvironment | null;
+  ruc: string | null;
+  ubigeo: string | null;
+  solUser: string | null;
+  certificateName: string | null;
+  /** Instante ISO del último guardado. */
+  configuredAt: string | null;
+}
+
+/** Lo que el administrador envía para registrar su empresa. El RUC, la razón social y la dirección fiscal salen de los datos de la botica. */
+export interface BillingSettingsRequest {
+  ubigeo: string;
+  solUser: string;
+  solPassword: string;
+  certificate: { name: string; base64: string };
+  certificatePassword: string;
+  environment: BillingEnvironment;
 }
 
 /** Lo que se puede mostrar de una botica antes de ingresar (sin datos sensibles). */
@@ -943,10 +969,10 @@ export type AuditAction =
   | "caja_abierta" | "caja_cerrada" | "movimiento_caja"
   | "cuenta_creada" | "cuenta_editada"
   | "marca_manual" | "trabajador_creado" | "trabajador_editado"
-  | "botica_editada" | "reglas_editadas" | "local_creado" | "local_editado" | "local_desactivado" | "local_activado"
+  | "facturacion_configurada" | "botica_editada" | "reglas_editadas" | "local_creado" | "local_editado" | "local_desactivado" | "local_activado"
   | "plan_cambiado" | "prueba_extendida" | "cuenta_suspendida" | "cuenta_reactivada";
 
-export type AuditEntity = "sesion" | "venta" | "comprobante" | "nota_credito" | "producto" | "lote" | "compra" | "traslado" | "caja" | "cuenta" | "local" | "botica" | "reglas" | "plan" | "asistencia" | "trabajador";
+export type AuditEntity = "sesion" | "venta" | "comprobante" | "nota_credito" | "producto" | "lote" | "compra" | "traslado" | "caja" | "cuenta" | "local" | "botica" | "facturacion" | "reglas" | "plan" | "asistencia" | "trabajador";
 
 export type AuditValue = string | number | boolean | null;
 /** Resumen corto de un estado (antes o después). Nunca lleva DNI, nombres de clientes, PIN ni contraseñas. */

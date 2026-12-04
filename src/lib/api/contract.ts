@@ -5,7 +5,7 @@
  * Las pantallas solo conocen esta interfaz.
  */
 import type {
-  Account, BoticaPublic, PlanOffer, SignUpInput, Setup, SetupStep, Branch, CashCloseRequest, CashClosing, CashMovement, CashMovementRequest, CashSession, CashSummary, Customer, ExpiryThresholds, Kardex, Lot, Pharmacy, Product, ProductInput, ProductVelocity, Purchase, PurchaseRequest, PurchasingSettings, Sale, SaleRequest, Session,
+  Account, BoticaPublic, PlanOffer, SignUpInput, Setup, SetupStep, BillingSettings, BillingSettingsRequest, Branch, CashCloseRequest, CashClosing, CashMovement, CashMovementRequest, CashSession, CashSummary, Customer, ExpiryThresholds, Kardex, Lot, Pharmacy, Product, ProductInput, ProductVelocity, Purchase, PurchaseRequest, PurchasingSettings, Sale, SaleRequest, Session,
   Dashboard, SalesReportLine, AttendanceMark, ContactRequest, CustomerInput, CustomerPurchase, CustomerSummary, RefillInfo, AttendanceSettings, ClockRequest, KioskWorker, ManualMarkRequest, Worker, WorkerInput,
   AccountInput, BranchCreateInput, BranchCreated, Plan, BranchInput, BranchSeries, RulesInput, StaffAccount,
   StaffSummary, Supplier, SupplierInput, Transfer, TransferAskRequest, TransferSendRequest, User, BranchId, WriteOffRequest,
@@ -74,6 +74,10 @@ export interface ApiClient {
 
   /* Ajustes (solo administrador). Los cambios se ven en todos los equipos al volver a leer getPublicConfig. */
   updatePharmacy(input: Pharmacy): Promise<Pharmacy>;
+  /** Facturación electrónica de la botica (solo administrador). Nunca devuelve secretos. */
+  getBillingSettings(): Promise<BillingSettings>;
+  /** Registra (o actualiza) la empresa de la botica ante el proveedor. Los secretos no se guardan. */
+  updateBillingSettings(input: BillingSettingsRequest): Promise<BillingSettings>;
   createBranch(input: BranchCreateInput): Promise<BranchCreated>;
   updateBranch(id: BranchId, input: BranchInput): Promise<Branch>;
   /** Exige que no tenga stock, caja abierta ni traslados pendientes. Desactiva también sus cuentas y trabajadores. */
