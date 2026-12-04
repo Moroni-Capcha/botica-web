@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Building2, Fingerprint, LogOut, MapPin, Search } from "lucide-react";
+import { Building2, Fingerprint, KeyRound, LogOut, MapPin, Search } from "lucide-react";
 import { OPEN_PALETTE_EVENT } from "./command-palette";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { PerfToggle } from "@/components/perf-toggle";
@@ -29,7 +29,7 @@ export const OPEN_KIOSK_EVENT = "bh:open-kiosk";
 
 const Divider =() => <span aria-hidden className="hidden h-6 w-px shrink-0 bg-line sm:block" />;
 
-export function Topbar({ title, section, user, onLogout }: { title: string; section?: string; user: User; onLogout: () => void }) {
+export function Topbar({ title, section, user, onLogout, onChangePassword }: { title: string; section?: string; user: User; onLogout: () => void; onChangePassword?: () => void }) {
   const { data: config } = useConfig();
   const adminBranch = useOperatingBranch();
   const setAdminBranch = useSessionStore((s) => s.setAdminBranch);
@@ -122,6 +122,11 @@ export function Topbar({ title, section, user, onLogout }: { title: string; sect
       <div className="hidden sm:block">
         <Clock />
       </div>
+      {onChangePassword && (
+        <button type="button" onClick={onChangePassword} className="grid h-10 w-10 place-items-center rounded-lg text-muted transition hover:bg-sunken md:hidden" aria-label="Cambiar contraseña">
+          <KeyRound className="h-4 w-4" />
+        </button>
+      )}
       <button type="button" onClick={onLogout} className="grid h-10 w-10 place-items-center rounded-lg text-muted transition hover:bg-sunken md:hidden" aria-label="Cerrar turno">
         <LogOut className="h-4 w-4" />
       </button>

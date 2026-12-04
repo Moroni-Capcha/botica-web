@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSessionStore } from "@/lib/auth/session-store";
@@ -16,6 +16,7 @@ import { PerfWatch } from "@/components/perf-watch";
 import { NAV } from "@/lib/nav";
 import { AccountBanner } from "@/features/account/account-banner";
 import { OfflineSyncManager } from "@/features/offline/sync-manager";
+import { ChangePasswordDialog } from "@/features/account/change-password-dialog";
 
 /** Zona protegida: exige sesión y arma el marco (barra lateral, barra superior, navegación móvil). */
 export default function AppLayout({ children }: { children: ReactNode }) {
@@ -23,6 +24,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const qc = useQueryClient();
   const { session, hydrated, hydrate, signOut } = useSessionStore();
+  const [changingPassword, setChangingPassword] = useState(false);
 
   useEffect(() => {
     if (!hydrated) hydrate();
@@ -51,13 +53,15 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     qc.clear();
     router.replace("/login");
   };
+  // Solo el dueño ingresa con correo y contraseña; las cuentas de mostrador usan PIN.
+  const canChangePassword = session.user.role === "admin";
   const current = NAV.find((n) => pathname.startsWith(n.href));
 
   return (
     <div className="relative flex h-dvh w-full overflow-hidden bg-canvas text-fg">
-      <Sidebar user={session.user} onLogout={logout} />
+      <Sidebar user={session.user} onLogout={logout} onChangePassword={canChangePassword ? () => setChangingPassword(true) : undefined} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar title={current?.label ?? ""} section={current?.group} user={session.user} onLogout={logout} />
+        <Topbar title={current?.label ?? ""} section={current?.group} user={session.user} onLogout={logout} onChangePassword={canChangePassword ? () => setChangingPassword(true) : undefined} />
         <AccountBanner />
         <main className="min-h-0 flex-1 overflow-y-auto pb-20 md:pb-0">{children}</main>
       </div>
@@ -65,6 +69,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       <CommandPalette user={session.user} />
       <PerfWatch />
       <OfflineSyncManager />
+      {changingPassword && <ChangePasswordDialog onClose={() => setChangingPassword(false)} />}
     </div>
   );
 }
