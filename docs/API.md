@@ -75,7 +75,8 @@ Cualquier respuesta 4xx o 5xx trae este cuerpo. El front muestra `message` tal c
 | 409 | `LOTE_CONFLICTO` | El lote ya existe en el local con otra fecha de vencimiento (o se estaba ingresando al mismo tiempo) | Muestra `message` |
 | 409 | `MARCA_FUERA_DE_ORDEN` | La marca no corresponde (p. ej. salida sin entrada) | Muestra `message` |
 | 409 | `CAJA_ABIERTA` | Se intenta abrir una caja que ya está abierta | Muestra `message` |
-| 409 | `ESTADO_INVALIDO` | La acción no corresponde al estado del traslado, del comprobante (p. ej. reenviar uno ya aceptado) o de la cuenta de una botica en la consola | Muestra `message` |
+| 409 | `ESTADO_INVALIDO` | La acción no corresponde al estado del traslado, del comprobante (p. ej. reenviar uno ya aceptado) o de la cuenta de una botica en la consola. También: "ya se está enviando a SUNAT" (un reenvío en curso), "se está anulando" (nota de crédito sobre un comprobante en baja), "no se puede anular: nunca llegó al proveedor" y el proveedor ya tiene ese número (reenvío de un rechazado) | Muestra `message` |
+| 409 | `ANULACION_RECHAZADA` | El proveedor o SUNAT rechazó la baja del comprobante, o se pidió dar de baja la nota de crédito de una boleta (SUNAT no lo admite). No cambia nada | Muestra `message` |
 | 409 | `PLAZO_VENCIDO` | Anulación de un comprobante aceptado emitido hace más de 7 días | Muestra `message` (la salida es una nota de crédito) |
 | 409 | `LOCAL_INACTIVO` | Se opera (vende, ingresa, traslada, abre caja, emite) en un local desactivado | Muestra `message` |
 | 409 | `LOCAL_NO_SE_PUEDE_CERRAR` | Desactivar un local con stock, caja abierta o traslados pendientes, o que es el único activo (el `message` lista los motivos) | Muestra `message` |
@@ -86,7 +87,7 @@ Cualquier respuesta 4xx o 5xx trae este cuerpo. El front muestra `message` tal c
 | 429 | `DEMASIADAS_SOLICITUDES` | Límite de peticiones por conexión (trae `Retry-After` y `details.retryAfterSeconds`) | No cierra la sesión; muestra `message`. En la cola de ventas es reintentable |
 | 5xx | `ERROR_INTERNO` | Falla inesperada del servidor; en `POST /sales/sync` va dentro de `results[].error` | Reintenta sola con espera creciente (cola de ventas) |
 | 503 | `SERVICIO_NO_DISPONIBLE` | `GET /health/ready`: el servicio o la base de datos aún no responden | Reintentable |
-| 503 | `PROVEEDOR_NO_DISPONIBLE` | El proveedor de facturación no responde (hoy, al comunicar una baja a SUNAT). No se cambia nada: el comprobante queda como estaba | Muestra `message`; se puede reintentar más tarde |
+| 503 | `PROVEEDOR_NO_DISPONIBLE` | El proveedor de facturación no responde al comunicar una baja a SUNAT, o ya se agotó el límite de comprobantes de su plan (también en el reenvío de un comprobante o de una nota de crédito; el `message` lo dice: "Se alcanzó el límite de comprobantes del plan…"). No se cambia nada: el comprobante queda como estaba | Muestra `message`; se puede reintentar más tarde (con el límite agotado, tras ampliar el plan) |
 
 **Códigos que solo existen en el front** (el backend no los manda; llevan `status` 0): `SIN_CONEXION` (no se llegó al servidor o se agotó el tiempo) y `RESPUESTA_INCOMPLETA` (el lote de `POST /sales/sync` no confirmó una venta; se reintenta). Si el cuerpo del error no trae `code`, el front usa `HTTP_<status>`. El backend también lo manda cuando una excepción no pasó por `ApiError` (`HTTP_404` con "No se encontró lo que buscas.", `HTTP_405`, etc.), y un 5xx desconocido sale como `ERROR_INTERNO`.
 
