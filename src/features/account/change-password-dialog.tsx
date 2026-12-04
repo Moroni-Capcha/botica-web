@@ -36,6 +36,7 @@ export function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
           notify("Contraseña actualizada");
           onClose();
         },
+        onError: () => notify("No se pudo cambiar la contraseña. Revisa lo marcado e inténtalo de nuevo.", "warn"),
       },
     );
   };

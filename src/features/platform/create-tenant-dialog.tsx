@@ -45,6 +45,7 @@ export function CreateTenantDialog({ onClose }: { onClose: () => void }) {
         mutation.reset();
         notify(`Botica creada: ${r.tenant.name}`);
       },
+      onError: () => notify("No se pudo crear la botica. Revisa lo marcado e inténtalo de nuevo.", "warn"),
     });
   };
 
