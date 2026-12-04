@@ -152,8 +152,8 @@ function BillingForm({ status, pharmacy, onGoPharmacy }: { status: BillingSettin
           <h2 className="text-sm font-semibold text-fg">{configured ? "Actualizar la conexión" : "Conectar con SUNAT"}</h2>
           <p className="mt-0.5 max-w-2xl text-xs text-muted">
             {configured
-              ? "Actualizar cambia tu usuario y clave SOL, tu certificado digital y el ambiente. Por seguridad, la clave y el certificado no se guardan en esta pantalla: hay que volver a escribirlos."
-              : "Necesitas tu usuario y clave SOL y tu certificado digital. La clave y el certificado se usan una sola vez para conectar y no se guardan."}
+              ? "Actualizar cambia tu usuario y clave SOL, tu certificado digital y el ambiente. La clave y el certificado no se muestran de nuevo en esta pantalla: hay que volver a escribirlos."
+              : "Necesitas tu usuario y clave SOL y tu certificado digital. Los usamos solo para conectar con SUNAT: no se guardan en Digi!HME, pero sí los conserva, protegidos, nuestro proveedor de facturación electrónica para poder emitir tus comprobantes. Puedes pedir que se eliminen al dejar el servicio."}
           </p>
         </div>
 

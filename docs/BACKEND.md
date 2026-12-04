@@ -475,6 +475,13 @@ Cada fase termina cuando **las pantallas listadas funcionan contra tu backend si
 21. **Si cambia la forma de los datos del mock**, su `VERSION` sube y se regeneran. No es un problema tuyo, pero explica por qué el mock "pierde" datos al actualizar el front.
 22. **El `Voucher.id` es el mismo `id` de la venta** (`Sale.id`). No tienes que inventar otro.
 
+### 8.5 Proveedor SUNAT: licencia y secretos
+
+23. **`LICENSE_KEY`, `LICENSE_SECRET` y las credenciales de API del proveedor viven solo en el backend** (variables de entorno o gestor de secretos). Nunca en `NEXT_PUBLIC_*`, en el front, en el repositorio ni en los logs. El PDF de la licencia se guarda fuera del repositorio.
+24. **La licencia es permanente y sin validación en línea:** no hay contador de activaciones ni atadura a un dominio. Se puede reconstruir la imagen de Docker, migrar de servidor y tener un ambiente de pruebas en paralelo.
+25. **`POST /registro` del proveedor viene abierto** (sirve para dar de alta la primera empresa). En producción ciérralo, de la más simple a la más estricta: (1) protegerlo con las credenciales de API como el resto de rutas (recomendada), (2) desactivarlo por variable de entorno al terminar de crear las empresas, (3) restringirlo por IP desde Nginx. El proveedor lo corregirá en el repositorio; hasta entonces ciérralo tú.
+26. **Actualizaciones:** durante el año de soporte llegan con `git pull` desde la cuenta de GitHub del cliente.
+
 ## 9. Cómo probar que cumples el contrato
 
 1. **Casos de dominio como especificación.** Los tests de `src/lib/domain/*.test.ts` están escritos en español y cuentan la regla. Para cada regla de la sección 4, transforma los casos a tu framework de pruebas (o escríbelos como pruebas de integración contra tu API) y verifica que den los mismos números. Se corren con `npx vitest run src/lib/domain/pharmacy.test.ts`.
