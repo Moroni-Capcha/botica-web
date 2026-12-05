@@ -55,3 +55,18 @@ export function suggestBoticaCode(name: string): string {
     .slice(0, 40)
     .replace(/-+$/, "");
 }
+
+/** Texto cuando el registro público está cerrado (la botica la crea el equipo de Digi!HME desde la consola). */
+export const SIGNUP_CLOSED_TITLE = "Por ahora las boticas se crean con ayuda de nuestro equipo";
+export const SIGNUP_CLOSED_HELP = "Pide a tu contacto de Digi!HME que cree tu botica. Te entregará tu código y una contraseña temporal para ingresar.";
+
+export type SignupView = "checking" | "open" | "closed";
+
+/**
+ * Qué mostrar del registro según `GET /public/signup-status`. Solo `enabled: false` lo cierra; si la consulta falló
+ * (servidor sin ese endpoint, sin red) se muestra abierto: el servidor responde `REGISTRO_CERRADO` si de verdad está cerrado.
+ */
+export function signupView(status: { enabled: boolean } | undefined, failed: boolean): SignupView {
+  if (status) return status.enabled ? "open" : "closed";
+  return failed ? "open" : "checking";
+}

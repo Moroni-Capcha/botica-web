@@ -16,6 +16,7 @@ export const qk = {
   accountPayments: (page: number) => ["account-payments", page] as const,
   paymentInfo: ["payment-info"] as const,
   plans: ["plans"] as const,
+  signupStatus: ["signup-status"] as const,
   setup: ["setup"] as const,
   billing: ["billing-settings"] as const,
   staff: ["staff"] as const,
@@ -72,6 +73,7 @@ export function usePlanModule(id: string): { included: boolean; known: boolean }
 }
 
 /** Planes que se pueden contratar (público: no necesita sesión). */
+export const useSignupStatus = () => useQuery({ queryKey: qk.signupStatus, queryFn: api.getSignupStatus, staleTime: 60_000, retry: false });
 export const usePlans = () => useQuery({ queryKey: qk.plans, queryFn: api.listPlans, staleTime: 10 * 60_000 });
 
 /** Pasos de la primera configuración ya hechos. Solo para el administrador. */

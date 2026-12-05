@@ -83,6 +83,7 @@ Cualquier respuesta 4xx o 5xx trae este cuerpo. El front muestra `message` tal c
 | 409 | `LOCAL_NO_SE_PUEDE_CERRAR` | Desactivar un local con stock, caja abierta o traslados pendientes, o que es el único activo (el `message` lista los motivos) | Muestra `message` |
 | 409 | `LIMITE_DEL_PLAN` | Reactivar o abrir un local por encima de `plan.maxBranches`, o bajar de plan con más locales activos que los permitidos | Muestra `message` |
 | 409 | `CUENTA_PROTEGIDA` | Desactivar tu propia cuenta, quitarte el rol `admin` o dejar la botica sin un administrador activo | Muestra `message` |
+| 403 | `REGISTRO_CERRADO` | `POST /public/signup` con el registro público cerrado (`SIGNUP_ENABLED=false`) | Muestra `message`; el ingreso y `/registro` ya lo avisan con `GET /public/signup-status` |
 | 409 | `CODIGO_EN_USO` | `POST /public/signup`: el código de botica ya existe | Error en el campo del código |
 | 409 | `CORREO_EN_USO` | `POST /public/signup`: el correo ya es dueño de otra botica | Error en el campo del correo |
 | 409 | `RUC_EN_USO` | `PUT /settings/billing`: ese RUC ya está registrado en el proveedor de facturación | Muestra `message` |
@@ -141,11 +142,14 @@ En el mock, el dueño de ejemplo es `dueno@botica-huanuco.pe` con contraseña `C
 
 - `priceMonthly`: soles por mes **con IGV** (18 %), con 2 decimales (`round2`). Se calcula desde el precio sin IGV (`PLAN_CATALOG` en `src/lib/domain/plans.ts`).
 
+`GET /public/signup-status` (sin token ni `X-Botica`) → `{ "enabled": boolean }`: si el registro público está abierto. El servidor lo lee de `SIGNUP_ENABLED` (sin definir = `true`, no cambia nada). Con `enabled: false` el front oculta el enlace «Crear mi botica» del ingreso y `/registro` muestra «Por ahora las boticas se crean con ayuda de nuestro equipo»; las boticas se crean desde la consola (`POST /platform/tenants`). Si la petición falla (por ejemplo, un servidor sin este endpoint), el front la trata como abierta: el servidor sigue siendo quien decide.
+
 `POST /public/signup` (sin token) con `{ "boticaName", "code", "ownerName", "email", "password", "plan" }` → `Session` del dueño (`admin`, ya con sesión iniciada). Crea la botica en **prueba de 14 días** (`status: "trial"`, `trialEndsAt` = hoy + 14, día de Lima), con el plan elegido (`plan` = `id` de `PlanOffer`), un local "Principal" (serie `001`) y al dueño como único usuario. La botica nace con `ruc`, `legalName` y `fiscalAddress` vacíos (aún no configurados); se completan en el paso `botica` de la configuración inicial o en Ajustes.
 
 - `code`: minúsculas, números y guiones (3 a 40), `isValidBoticaCode`. `409 CODIGO_EN_USO` si ya existe.
 - `email` válido (`isValidEmail`); `409 CORREO_EN_USO` si otra botica ya lo usa como dueño (el backend debe garantizarlo; el mock solo ve su propia botica). Contraseña con `passwordError`.
 - `400 DATOS_INVALIDOS` si falta el nombre (3 a 40 caracteres), el nombre del dueño o el plan no existe.
+- Con el registro cerrado (`enabled: false`) responde `403 REGISTRO_CERRADO` sin leer el cuerpo ni crear nada.
 - La contraseña se guarda con hash. Después del registro el front manda `X-Botica: <code>` como en cualquier ingreso.
 
 `GET /setup` (solo `admin`) → `Setup` `{ "done": ["botica", "local"], "billingConfigured": false }`: `billingConfigured` es `true` cuando la facturación de la botica ya está `configurado` (ver `GET /settings/billing`); no es un paso obligatorio, solo sirve para avisar. Pasos de la primera configuración ya hechos. Pasos, en orden: `botica` (RUC, razón social, dirección fiscal y colores), `local` (datos del primer local), `series` (series de comprobantes), `usuario` (primer usuario de mostrador con PIN), `productos` (importar productos o saltar).

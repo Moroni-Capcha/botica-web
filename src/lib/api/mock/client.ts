@@ -7,7 +7,7 @@ import { ApiError } from "../errors";
 import type {
   SalesReportLine, AttendanceMark, AttendanceSettings, KioskWorker, Worker, CustomerPurchase, CustomerInput,
   Branch, CashClosing, CashMovement, CashSession, Customer, CustomerSummary, ExpiryThresholds, KardexEntry, Lot, MoveType, Product, ProductInput, ProductVelocity, Purchase, PurchasingSettings, Sale, SaleRequest, Session,
-  StaffSummary, Supplier, SupplierInput, Transfer, TransferItem, User, Role, StaffAccount, AccountInput, BranchInput, RulesInput, Pharmacy, Plan, Account, AccountStatus, BoticaPublic, PlanOffer, SignUpInput, Setup, SetupStep, BillingSettings,
+  StaffSummary, Supplier, SupplierInput, Transfer, TransferItem, User, Role, StaffAccount, AccountInput, BranchInput, RulesInput, Pharmacy, Plan, Account, AccountStatus, BoticaPublic, PlanOffer, SignUpInput, SignupStatus, Setup, SetupStep, BillingSettings,
   CreditNote, ElectronicState, Voucher, VoidInfo, SaleSyncResult, AuditEntry, AuditQuery, Page, PageQuery, Payment, PaymentInfo,
 } from "../types";
 import { SYNC_BATCH_MAX } from "@/lib/domain/offline-sales";
@@ -647,6 +647,20 @@ function seedTransfers(lots: Lot[], moves: StockMove[], t0: number): Transfer[] 
   return out;
 }
 
+/**
+ * Registro público en el modo de prueba: abierto salvo que se cierre con `NEXT_PUBLIC_MOCK_SIGNUP=closed` o, en el navegador,
+ * con `localStorage.setItem("bh.mock.signup", "closed")` (como `SIGNUP_ENABLED=false` en el servidor).
+ */
+export const MOCK_SIGNUP_KEY = "bh.mock.signup";
+function mockSignupOpen(): boolean {
+  if (process.env.NEXT_PUBLIC_MOCK_SIGNUP === "closed") return false;
+  try {
+    return localStorage.getItem(MOCK_SIGNUP_KEY) !== "closed";
+  } catch {
+    return true;
+  }
+}
+
 const keyFor = (code: string) => (code === MOCK_BOTICA_CODE ? KEY : `${KEY}.${code}`);
 
 /** Lee los datos de una botica. La de ejemplo se genera si falta; las registradas, si no existen, devuelven null. */
@@ -1011,8 +1025,13 @@ export function createMockClient(): ApiClient {
       await wait(80);
       return listPlanOffers();
     },
+    async getSignupStatus(): Promise<SignupStatus> {
+      await wait(60);
+      return { enabled: mockSignupOpen() };
+    },
     async signUp(input) {
       await wait(400);
+      if (!mockSignupOpen()) fail("REGISTRO_CERRADO", "Por ahora las boticas se crean con ayuda de nuestro equipo. Escríbenos y la dejamos lista.", 403);
       const code = normalizeBoticaCode(input.code);
       const email = normalizeEmail(input.email);
       const name = input.boticaName.trim();
