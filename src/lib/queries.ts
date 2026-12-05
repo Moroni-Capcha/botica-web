@@ -16,6 +16,7 @@ export const qk = {
   accountPayments: (page: number) => ["account-payments", page] as const,
   paymentInfo: ["payment-info"] as const,
   plans: ["plans"] as const,
+  signupStatus: ["signup-status"] as const,
   setup: ["setup"] as const,
   billing: ["billing-settings"] as const,
   staff: ["staff"] as const,
@@ -70,6 +71,9 @@ export function usePlanModule(id: string): { included: boolean; known: boolean }
   const modules = useAccount().data?.modules;
   return { included: hasModule(modules, id), known: modules !== undefined };
 }
+
+/** Si el registro público está abierto. Sin reintentos: si falla, la pantalla lo toma como abierto y el servidor decide. */
+export const useSignupStatus = () => useQuery({ queryKey: qk.signupStatus, queryFn: api.getSignupStatus, staleTime: 60_000, retry: false });
 
 /** Planes que se pueden contratar (público: no necesita sesión). */
 export const usePlans = () => useQuery({ queryKey: qk.plans, queryFn: api.listPlans, staleTime: 10 * 60_000 });

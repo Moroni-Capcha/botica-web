@@ -5,7 +5,7 @@
  * Las pantallas solo conocen esta interfaz.
  */
 import type {
-  Account, BoticaPublic, PlanOffer, SignUpInput, ChangePasswordInput, Setup, SetupStep, BillingSettings, BillingSettingsRequest, Branch, CashCloseRequest, CashClosing, CashMovement, CashMovementRequest, CashSession, CashSummary, Customer, ExpiryThresholds, Kardex, Lot, Pharmacy, Product, ProductInput, ProductVelocity, Purchase, PurchaseRequest, PurchasingSettings, Sale, SaleRequest, Session,
+  Account, BoticaPublic, PlanOffer, SignUpInput, SignupStatus, ChangePasswordInput, Setup, SetupStep, BillingSettings, BillingSettingsRequest, Branch, CashCloseRequest, CashClosing, CashMovement, CashMovementRequest, CashSession, CashSummary, Customer, ExpiryThresholds, Kardex, Lot, Pharmacy, Product, ProductInput, ProductVelocity, Purchase, PurchaseRequest, PurchasingSettings, Sale, SaleRequest, Session,
   Dashboard, SalesReportLine, AttendanceMark, ContactRequest, CustomerInput, CustomerPurchase, CustomerSummary, RefillInfo, AttendanceSettings, ClockRequest, KioskWorker, ManualMarkRequest, Worker, WorkerInput,
   AccountInput, BranchCreateInput, BranchCreated, Plan, BranchInput, BranchSeries, RulesInput, StaffAccount,
   StaffSummary, Supplier, SupplierInput, Transfer, TransferAskRequest, TransferSendRequest, User, BranchId, WriteOffRequest,
@@ -51,6 +51,8 @@ export interface ApiClient {
 
   /** Planes que se pueden contratar (público). */
   listPlans(): Promise<PlanOffer[]>;
+  /** Si el registro público está abierto (público, sin X-Botica). Cerrado: `signUp` responde REGISTRO_CERRADO (403). */
+  getSignupStatus(): Promise<SignupStatus>;
   /** Crea una botica en prueba de 14 días y devuelve la sesión del dueño. CODIGO_EN_USO (409), CORREO_EN_USO (409) o DATOS_INVALIDOS (400). */
   signUp(input: SignUpInput): Promise<Session>;
 

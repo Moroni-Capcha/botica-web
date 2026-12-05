@@ -83,6 +83,11 @@ export interface ChangePasswordInput {
   newPassword: string;
 }
 
+/** `GET /public/signup-status`: si el registro público de boticas está abierto. */
+export interface SignupStatus {
+  enabled: boolean;
+}
+
 export interface SignUpInput {
   boticaName: string;
   /** Código de la botica: minúsculas, números y guiones. */

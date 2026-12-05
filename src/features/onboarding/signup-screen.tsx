@@ -8,10 +8,10 @@ import { ArrowLeft, Check, CircleCheck, Eye, EyeOff } from "lucide-react";
 import { api, errorMessage, isApiError, type PlanOffer, type Session } from "@/lib/api";
 import { tenantStore } from "@/lib/api/tenant";
 import { useSessionStore } from "@/lib/auth/session-store";
-import { usePlans } from "@/lib/queries";
+import { usePlans, useSignupStatus } from "@/lib/queries";
 import { homeFor, NAV } from "@/lib/nav";
 import { isValidBoticaCode, isValidEmail, normalizeBoticaCode, normalizeEmail, passwordError } from "@/lib/domain/auth";
-import { suggestBoticaCode } from "@/lib/domain/onboarding";
+import { SIGNUP_CLOSED_HELP, SIGNUP_CLOSED_TITLE, signupView, suggestBoticaCode } from "@/lib/domain/onboarding";
 import { TRIAL_DAYS } from "@/lib/domain/plans";
 import { cn } from "@/lib/cn";
 import { soles } from "@/lib/format";
@@ -22,8 +22,34 @@ import { Field, Input } from "@/components/ui/field";
 const STEPS = ["Plan", "Tus datos", "Listo"];
 type FormErrors = Partial<Record<"boticaName" | "code" | "ownerName" | "email" | "password", string>>;
 
-/** Registro público en 3 pasos: plan, datos de la botica y del dueño, y listo. Va sobre fondo claro (el logo tiene letras oscuras). */
+/** Con el registro público cerrado, en vez del formulario se explica cómo conseguir la botica. */
 export function SignupScreen() {
+  const status = useSignupStatus();
+  const view = signupView(status.data, status.isError);
+  if (view === "checking") return <main className="min-h-dvh bg-surface" aria-busy="true" />;
+  if (view === "closed") return <SignupClosed />;
+  return <SignupForm />;
+}
+
+function SignupClosed() {
+  return (
+    <main className="min-h-dvh bg-surface px-4 py-8 sm:px-8">
+      <div className="mx-auto w-full max-w-xl">
+        <DigiHmeLogo height={30} />
+        <section className="mt-12" role="status">
+          <h1 className="text-2xl font-semibold tracking-tight">{SIGNUP_CLOSED_TITLE}</h1>
+          <p className="mt-2 text-sm text-muted">{SIGNUP_CLOSED_HELP}</p>
+          <Link href="/login" className="mt-6 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-ink underline underline-offset-2">
+            <ArrowLeft className="h-4 w-4" aria-hidden /> Ya tengo una botica
+          </Link>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+/** Registro público en 3 pasos: plan, datos de la botica y del dueño, y listo. Va sobre fondo claro (el logo tiene letras oscuras). */
+function SignupForm() {
   const router = useRouter();
   const qc = useQueryClient();
   const signIn = useSessionStore((s) => s.signIn);

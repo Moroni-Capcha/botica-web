@@ -1,7 +1,7 @@
 /** Implementación del contrato contra la API REST del backend. Endpoints: docs/API.md */
 import type { ApiClient, BranchStock, NewCustomer, PlatformClient, PublicConfig } from "./contract";
 import { ApiError, isSessionExpiry } from "./errors";
-import type { BillingSettings, BillingSettingsRequest, PlanOffer, SignUpInput, ChangePasswordInput, Setup, SetupStep, Account, AccountInput, BoticaPublic, Branch, BranchCreateInput, BranchCreated, BranchInput, BranchSeries, Pharmacy, RulesInput, StaffAccount, SalesReportLine, ContactRequest, CustomerInput, CustomerPurchase, CustomerSummary, RefillInfo, Dashboard, AttendanceMark, ClockRequest, KioskWorker, ManualMarkRequest, Worker, WorkerInput } from "./types";
+import type { BillingSettings, BillingSettingsRequest, PlanOffer, SignUpInput, SignupStatus, ChangePasswordInput, Setup, SetupStep, Account, AccountInput, BoticaPublic, Branch, BranchCreateInput, BranchCreated, BranchInput, BranchSeries, Pharmacy, RulesInput, StaffAccount, SalesReportLine, ContactRequest, CustomerInput, CustomerPurchase, CustomerSummary, RefillInfo, Dashboard, AttendanceMark, ClockRequest, KioskWorker, ManualMarkRequest, Worker, WorkerInput } from "./types";
 import type { ApiErrorBody, BranchId, CashCloseRequest, CashClosing, CashMovement, CashMovementRequest, CashSession, CashSummary, Customer, Kardex, Lot, Product, ProductInput, ProductVelocity, Purchase, PurchaseRequest, Supplier, SupplierInput, Transfer, TransferAskRequest, TransferSendRequest, Sale, SaleRequest, Session, StaffSummary, User, WriteOffRequest } from "./types";
 import type { CreditNote, CreditNoteRequest, Voucher, VoidRequest, SaleSyncRequest, SaleSyncResponse, AuditEntry, AuditQuery, CustomersQuery, Page, PageQuery, Payment, PaymentInfo, PaymentInput, RegisterPaymentResult, PlatformMetrics, PlatformSession, CreateTenantInput, CreateTenantResult, TenantAction, TenantDetail, TenantPage, TenantSummary, TenantsQuery } from "./types";
 import { tenantStore } from "./tenant";
@@ -94,6 +94,11 @@ export function createHttpClient(baseUrl: string): ApiClient {
     listAccountPayments: ({ page, pageSize }: PageQuery = {}) => request<Page<Payment>>("GET", `/account/payments${q({ ...(page ? { page: String(page) } : {}), ...(pageSize ? { pageSize: String(pageSize) } : {}) })}`),
     getPaymentInfo: () => request<PaymentInfo>("GET", "/account/payment-info"),
     listPlans: () => request<PlanOffer[]>("GET", "/public/plans"),
+    // Un servidor sin este endpoint (404) cuenta como registro abierto, sin error que reportar.
+    getSignupStatus: () => request<SignupStatus>("GET", "/public/signup-status").catch((e: unknown) => {
+      if (e instanceof ApiError && e.status === 404) return { enabled: true };
+      throw e;
+    }),
     signUp: (input: SignUpInput) => request<Session>("POST", "/public/signup", input),
     getSetup: () => request<Setup>("GET", "/setup"),
     completeSetupStep: (step: SetupStep) => request<Setup>("POST", `/setup/steps/${encodeURIComponent(step)}`),

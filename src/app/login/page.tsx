@@ -8,7 +8,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { api, apiMode, errorMessage, type BoticaPublic, type Session } from "@/lib/api";
 import { tenantStore } from "@/lib/api/tenant";
 import { useSessionStore } from "@/lib/auth/session-store";
-import { useConfig, useStaff } from "@/lib/queries";
+import { useConfig, useSignupStatus, useStaff } from "@/lib/queries";
+import { SIGNUP_CLOSED_TITLE, signupView } from "@/lib/domain/onboarding";
 import { hasModule } from "@/lib/domain/account";
 import { homeFor } from "@/lib/nav";
 import { DigiHmeLogo } from "@/components/brand-mark";
@@ -31,6 +32,8 @@ export default function LoginPage() {
   const router = useRouter();
   const qc = useQueryClient();
   const { data: config } = useConfig();
+  const signupStatus = useSignupStatus();
+  const signup = signupView(signupStatus.data, signupStatus.isError);
   const [botica, setBotica] = useState<BoticaPublic | null>(null);
   const [booting, setBooting] = useState(true);
   const [lastCode, setLastCode] = useState("");
@@ -221,12 +224,15 @@ export default function LoginPage() {
             </div>
           )}
 
-          <p className="mt-8 text-center text-small text-fg-2">
-            ¿Aún no tienes botica?{" "}
-            <Link href="/registro" className="inline-flex min-h-11 items-center font-semibold text-brand-ink underline underline-offset-2">
-              Crear mi botica
-            </Link>
-          </p>
+          {signup === "open" && (
+            <p className="mt-8 text-center text-small text-fg-2">
+              ¿Aún no tienes botica?{" "}
+              <Link href="/registro" className="inline-flex min-h-11 items-center font-semibold text-brand-ink underline underline-offset-2">
+                Crear mi botica
+              </Link>
+            </p>
+          )}
+          {signup === "closed" && <p className="mt-8 text-center text-small text-fg-2">{SIGNUP_CLOSED_TITLE}.</p>}
 
           {botica && hasModule(config?.plan.modules, "asistencia") && (
             <Button onClick={() => setKiosk(true)} className="mt-2 w-full">

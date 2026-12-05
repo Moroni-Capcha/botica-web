@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isSetupComplete, nextStep, normalizeDone, progress, rucError, SETUP_STEPS, suggestBoticaCode } from "./onboarding";
+import { isSetupComplete, nextStep, normalizeDone, progress, rucError, SETUP_STEPS, signupView, suggestBoticaCode } from "./onboarding";
 
 describe("primera configuración", () => {
   it("el siguiente paso es el primero que falta, aunque se haya hecho uno posterior", () => {
@@ -40,5 +40,23 @@ describe("código sugerido", () => {
     const code = suggestBoticaCode("a".repeat(39) + " bbb");
     expect(code.length).toBeLessThanOrEqual(40);
     expect(code.endsWith("-")).toBe(false);
+  });
+});
+
+describe("registro público abierto o cerrado", () => {
+  it("solo `enabled: false` lo cierra", () => {
+    expect(signupView({ enabled: true }, false)).toBe("open");
+    expect(signupView({ enabled: false }, false)).toBe("closed");
+  });
+
+  it("una respuesta mal formada no cierra el registro", () => {
+    for (const bad of [{}, { enabled: undefined }, { enabled: "false" }, { enabled: 0 }, null, "false"]) {
+      expect(signupView(bad, false)).toBe("open");
+    }
+  });
+
+  it("mientras consulta no muestra nada y si la consulta falla lo deja abierto", () => {
+    expect(signupView(undefined, false)).toBe("checking");
+    expect(signupView(undefined, true)).toBe("open");
   });
 });
