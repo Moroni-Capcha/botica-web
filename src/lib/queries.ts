@@ -72,8 +72,10 @@ export function usePlanModule(id: string): { included: boolean; known: boolean }
   return { included: hasModule(modules, id), known: modules !== undefined };
 }
 
-/** Planes que se pueden contratar (público: no necesita sesión). */
+/** Si el registro público está abierto. Sin reintentos: si falla, la pantalla lo toma como abierto y el servidor decide. */
 export const useSignupStatus = () => useQuery({ queryKey: qk.signupStatus, queryFn: api.getSignupStatus, staleTime: 60_000, retry: false });
+
+/** Planes que se pueden contratar (público: no necesita sesión). */
 export const usePlans = () => useQuery({ queryKey: qk.plans, queryFn: api.listPlans, staleTime: 10 * 60_000 });
 
 /** Pasos de la primera configuración ya hechos. Solo para el administrador. */

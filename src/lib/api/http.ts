@@ -94,7 +94,11 @@ export function createHttpClient(baseUrl: string): ApiClient {
     listAccountPayments: ({ page, pageSize }: PageQuery = {}) => request<Page<Payment>>("GET", `/account/payments${q({ ...(page ? { page: String(page) } : {}), ...(pageSize ? { pageSize: String(pageSize) } : {}) })}`),
     getPaymentInfo: () => request<PaymentInfo>("GET", "/account/payment-info"),
     listPlans: () => request<PlanOffer[]>("GET", "/public/plans"),
-    getSignupStatus: () => request<SignupStatus>("GET", "/public/signup-status"),
+    // Un servidor sin este endpoint (404) cuenta como registro abierto, sin error que reportar.
+    getSignupStatus: () => request<SignupStatus>("GET", "/public/signup-status").catch((e: unknown) => {
+      if (e instanceof ApiError && e.status === 404) return { enabled: true };
+      throw e;
+    }),
     signUp: (input: SignUpInput) => request<Session>("POST", "/public/signup", input),
     getSetup: () => request<Setup>("GET", "/setup"),
     completeSetupStep: (step: SetupStep) => request<Setup>("POST", `/setup/steps/${encodeURIComponent(step)}`),

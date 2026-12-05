@@ -29,7 +29,7 @@ import { ALL_MODULES, addMonthsLima, effectiveStatus, isReadOnly, limaDay } from
 import { sortPayments } from "@/lib/domain/payments";
 import { checkNewPassword, isValidBoticaCode, isValidEmail, normalizeBoticaCode, normalizeEmail, passwordError } from "@/lib/domain/auth";
 import { findPlan, listPlanOffers, TRIAL_DAYS } from "@/lib/domain/plans";
-import { isSetupStep, normalizeDone, SETUP_STEPS } from "@/lib/domain/onboarding";
+import { isSetupStep, normalizeDone, SETUP_STEPS, SIGNUP_CLOSED_HELP, SIGNUP_CLOSED_TITLE } from "@/lib/domain/onboarding";
 import { accountErrors, accountGuard, branchErrors, branchSlug, deactivateBlockers, planUsage, hasErrors, normalizePharmacy, pharmacyErrors, rulesErrors } from "@/lib/domain/settings";
 import { firstBillingError } from "@/lib/domain/billing-settings";
 import { netPayments, netPurchase, returnLines, returnsByMethod, type LotCost } from "@/lib/domain/returns";
@@ -1031,7 +1031,7 @@ export function createMockClient(): ApiClient {
     },
     async signUp(input) {
       await wait(400);
-      if (!mockSignupOpen()) fail("REGISTRO_CERRADO", "Por ahora las boticas se crean con ayuda de nuestro equipo. Escríbenos y la dejamos lista.", 403);
+      if (!mockSignupOpen()) fail("REGISTRO_CERRADO", `${SIGNUP_CLOSED_TITLE}. ${SIGNUP_CLOSED_HELP}`, 403);
       const code = normalizeBoticaCode(input.code);
       const email = normalizeEmail(input.email);
       const name = input.boticaName.trim();

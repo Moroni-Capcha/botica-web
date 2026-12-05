@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { ApiClient } from "../contract";
 
 const memory = () => {
@@ -7,6 +7,7 @@ const memory = () => {
 };
 
 let api: ApiClient;
+let signupKey: string;
 const run = <T>(p: Promise<T>): Promise<T> => {
   p.catch(() => undefined);
   return vi.runAllTimersAsync().then(() => p);
@@ -19,8 +20,13 @@ describe("mock: registro público abierto o cerrado", () => {
     vi.stubGlobal("window", {});
     vi.stubGlobal("localStorage", memory());
     vi.stubGlobal("sessionStorage", memory());
-    const { createMockClient } = await import("./client");
+    const { createMockClient, MOCK_SIGNUP_KEY } = await import("./client");
+    signupKey = MOCK_SIGNUP_KEY;
     api = createMockClient();
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    localStorage.removeItem(signupKey);
   });
   afterAll(() => {
     vi.useRealTimers();
@@ -34,12 +40,17 @@ describe("mock: registro público abierto o cerrado", () => {
   });
 
   it("cerrado: lo dice el estado y signUp responde 403 REGISTRO_CERRADO sin crear nada", async () => {
-    localStorage.setItem("bh.mock.signup", "closed");
+    localStorage.setItem(signupKey, "closed");
     expect(await run(api.getSignupStatus())).toEqual({ enabled: false });
     const err = await run(api.signUp({ ...input, code: "otra-botica", email: "otra@prueba.pe" })).catch((e: unknown) => e as { code: string; status: number });
     expect(err).toMatchObject({ code: "REGISTRO_CERRADO", status: 403 });
-    localStorage.removeItem("bh.mock.signup");
+    localStorage.removeItem(signupKey);
     expect(await run(api.getSignupStatus())).toEqual({ enabled: true });
     await expect(run(api.resolveBotica("otra-botica"))).rejects.toMatchObject({ code: "BOTICA_NO_ENCONTRADA" });
+  });
+
+  it("cerrado por variable de entorno NEXT_PUBLIC_MOCK_SIGNUP", async () => {
+    vi.stubEnv("NEXT_PUBLIC_MOCK_SIGNUP", "closed");
+    expect(await run(api.getSignupStatus())).toEqual({ enabled: false });
   });
 });

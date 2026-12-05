@@ -63,10 +63,11 @@ export const SIGNUP_CLOSED_HELP = "Pide a tu contacto de Digi!HME que cree tu bo
 export type SignupView = "checking" | "open" | "closed";
 
 /**
- * Qué mostrar del registro según `GET /public/signup-status`. Solo `enabled: false` lo cierra; si la consulta falló
+ * Qué mostrar del registro según `GET /public/signup-status`. Solo `enabled === false` (estricto) lo cierra; cualquier otra respuesta se toma como abierta; si la consulta falló
  * (servidor sin ese endpoint, sin red) se muestra abierto: el servidor responde `REGISTRO_CERRADO` si de verdad está cerrado.
  */
-export function signupView(status: { enabled: boolean } | undefined, failed: boolean): SignupView {
-  if (status) return status.enabled ? "open" : "closed";
-  return failed ? "open" : "checking";
+export function signupView(status: unknown, failed: boolean): SignupView {
+  if (failed) return "open";
+  if (status === undefined) return "checking";
+  return (status as { enabled?: unknown } | null)?.enabled === false ? "closed" : "open";
 }
