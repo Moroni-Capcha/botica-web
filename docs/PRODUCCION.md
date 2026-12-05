@@ -12,13 +12,14 @@ Estado del front: `npm run typecheck` sin errores, `npm test` en verde (648 prue
 
 ## 2. Backend (`digi-hme-api`)
 
-- [ ] Resolver la botica por `X-Botica` y cuentas del dueño con hash de contraseña.
-- [ ] `POST /public/signup` y envío de correos.
-- [ ] `POST /sales/sync` idempotente (lo usa el POS sin internet).
-- [ ] `/platform/*` y cuentas de operador (consola de Digi!HME).
-- [ ] Auditoría registrada en un solo punto; rechazar endpoints de módulos fuera del plan.
+El código del backend ya está hecho y mergeado: `X-Botica`, ingreso del dueño, `change-password`, `signup` con correo de bienvenida, `/sales/sync`, `/platform/*`, auditoría global, módulos por plan y el adaptador SUNAT. Falta configurarlo:
+
+- [ ] Crear tu operador de la consola con `platform:create-operator` (no corras el `seed` en producción).
+- [ ] `SIGNUP_ENABLED=false` en el `.env` para crear las boticas a mano desde la consola (`/consola` → "Crear botica"). Entregas al dueño la contraseña temporal, que se muestra una sola vez.
+- [ ] `MAIL_PROVIDER=resend`, `RESEND_API_KEY` y `MAIL_FROM` (sin ellos la API no arranca en producción). Dominio verificado en Resend (SPF y DKIM).
+- [ ] `BILLING_SECRET_KEY` de 32 bytes, guardada fuera del repositorio. No hay herramienta para rotarla: cambiarla a mano rompe la facturación.
 - [ ] Por cada botica: certificado `.pfx` con contraseña y usuario SOL; para guías, `client_id` y `client_secret` del menú SOL.
-- [ ] Variable `PLAN_PAYMENT_METHODS` con los datos de pago (Yape, transferencia).
+- [ ] Variable `PLAN_PAYMENT_METHODS` con los datos de pago (Yape, transferencia). Los pagos se registran a mano desde la consola.
 
 ## 3. Servidor
 

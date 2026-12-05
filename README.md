@@ -184,16 +184,18 @@ public/brand/           Logo e isotipo de Digi!HME (PNG transparente)
 
 ## Hoja de ruta SaaS · estado
 
-El front de los seis puntos está terminado contra el contrato (`docs/API.md`) y el modo de prueba. Lo que falta es del backend y de la puesta en producción:
+El front de los seis puntos está terminado, y el backend (`digi-hme-api`) ya implementa casi todo el contrato. Lo que falta es de la puesta en producción, no de código:
 
-| # | Punto | Front | Falta del lado del backend / DevOps |
-| --- | --- | --- | --- |
-| 1 | Varias boticas, ingreso del dueño con correo y contraseña | Hecho (`X-Botica`, `/login`) | Resolver la botica por `X-Botica` o subdominio; cuentas del dueño con hash de contraseña |
-| 2 | Plan, facturación y estado de la cuenta | Hecho (Ajustes, aviso, solo lectura, módulos) y consola de Digi!HME. Los operadores registran pagos manuales (transferencia, Yape, depósito) desde la consola; renuevan la cuenta, con 7 días de gracia. El dueño ve sus pagos y cómo pagar en Ajustes (los datos de pago salen de la variable `PLAN_PAYMENT_METHODS` del servidor, no del repositorio) y un aviso con la fecha límite | Pasarela de pagos (el campo `source` del pago ya está); rechazar endpoints de módulos fuera del plan |
-| 3 | Registro y configuración inicial | Hecho (`/registro`, pasos en el panel) | `POST /public/signup` y envío de correos |
-| 4 | Comprobantes con SUNAT | Hecho (estado, reenvío, baja, nota de crédito, ticket de 80 mm) | Envío real a SUNAT: el backend ya tiene el adaptador `sunat-api` (verificado en beta; faltan credenciales por botica y el permiso de uso en producción); entregar `hash` y `qr` (ya en el contrato) |
-| 5 | Punto de venta sin internet | Hecho (PWA, cola, `clientSaleId`) | `POST /sales/sync` idempotente |
-| 6 | Auditoría, consola interna, monitoreo, paginación | Hecho (`/auditoria`, `/consola`, `monitoring.ts`, `Page<T>`) | Registrar la auditoría en un solo punto del servidor, cuentas de operador y `/platform/*`, conectar el SDK de Sentry (ver arriba) |
+| # | Punto | Front | Backend | Falta |
+| --- | --- | --- | --- | --- |
+| 1 | Varias boticas, ingreso del dueño con correo y contraseña | Hecho (`X-Botica`, `/login`) | Hecho: `X-Botica`, ingreso del dueño con argon2, `POST /auth/change-password` | Nada. No hay resolución por subdominio (no hace falta) |
+| 2 | Plan, facturación y estado de la cuenta | Hecho (Ajustes, aviso, solo lectura, módulos) y consola de Digi!HME. Los operadores registran pagos manuales (transferencia, Yape, depósito) y renuevan la cuenta, con 7 días de gracia. El dueño ve sus pagos y cómo pagar (datos en `PLAN_PAYMENT_METHODS` del servidor) | Hecho: pagos manuales, estados de cuenta y módulos fuera del plan rechazados con `403 SIN_PERMISO` | Pasarela de pagos (opcional; el campo `source` del pago ya está) |
+| 3 | Registro y configuración inicial | Hecho (`/registro`, pasos en el panel). Con `SIGNUP_ENABLED=false` el front oculta el registro | Hecho: `POST /public/signup` con freno por IP, correo de bienvenida (Resend), `GET /public/signup-status` y creación de boticas a mano con `POST /platform/tenants` | Cuenta de Resend y dominio verificado |
+| 4 | Comprobantes con SUNAT | Hecho (estado, reenvío, baja, nota de crédito, ticket de 80 mm) | Hecho: adaptador `sunat-api` (verificado en beta) | Licencia activada en el servidor, y credenciales por botica (`.pfx`, usuario SOL); probar una boleta y una factura reales |
+| 5 | Punto de venta sin internet | Hecho (PWA, cola, `clientSaleId`) | Hecho: `POST /sales/sync` idempotente | Probar la PWA instalada en celular y PC |
+| 6 | Auditoría, consola interna, monitoreo, paginación | Hecho (`/auditoria`, `/consola`, `monitoring.ts`, `Page<T>`) | Hecho: auditoría global en un solo punto, `/platform/*`, operadores por CLI (`platform:create-operator`) y paginación | Conectar el SDK de Sentry (ver arriba) |
+
+El despliegue nunca se ha probado en un VPS real, con dominio real ni con licencia real.
 
 Lista de pasos para salir a producción (licencia, backend, servidor, pruebas, negocio): `docs/PRODUCCION.md`.
 
