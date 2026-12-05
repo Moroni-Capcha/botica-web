@@ -195,6 +195,8 @@ El front de los seis puntos está terminado contra el contrato (`docs/API.md`) y
 | 5 | Punto de venta sin internet | Hecho (PWA, cola, `clientSaleId`) | `POST /sales/sync` idempotente |
 | 6 | Auditoría, consola interna, monitoreo, paginación | Hecho (`/auditoria`, `/consola`, `monitoring.ts`, `Page<T>`) | Registrar la auditoría en un solo punto del servidor, cuentas de operador y `/platform/*`, conectar el SDK de Sentry (ver arriba) |
 
+Lista de pasos para salir a producción (licencia, backend, servidor, pruebas, negocio): `docs/PRODUCCION.md`.
+
 Despliegue en un VPS (Docker, HTTPS, base de datos, API de SUNAT): guía en `deploy/DEPLOY.md` del repositorio `digi-hme-api`. Este repositorio trae su `Dockerfile` (salida `standalone`; `NEXT_PUBLIC_API_MODE` y `NEXT_PUBLIC_API_URL` se pasan al construir).
 
 Sin probar en navegador real: instalación de la PWA y cola sin conexión, impresión en ticketera de 80 mm y el envío real a Sentry.
