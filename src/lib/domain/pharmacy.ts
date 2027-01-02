@@ -184,6 +184,6 @@ export function documentIsValid(type: "boleta" | "factura", docId: string, name:
 
 /** Montos rápidos para el vuelto: exacto y billetes redondos por encima del total. */
 export function quickCashAmounts(total: number): number[] {
-  const opts = [Math.ceil(total), Math.ceil(total / 10) * 10, Math.ceil(total / 20) * 20, Math.ceil(total / 50) * 50, 100, 200];
+  const opts = [total, Math.ceil(total / 10) * 10, Math.ceil(total / 20) * 20, Math.ceil(total / 50) * 50, 100, 200];
   return [...new Set(opts.filter((v) => v >= total))].slice(0, 5);
 }

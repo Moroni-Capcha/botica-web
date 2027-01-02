@@ -81,6 +81,8 @@ describe("comprobantes", () => {
     expect(documentIsValid("factura", "123", "X", 50)).toBe(false);
   });
   it("sugiere montos para el vuelto", () => {
-    expect(quickCashAmounts(26.9)).toEqual([27, 30, 40, 50, 100]);
+    expect(quickCashAmounts(26.9)).toEqual([26.9, 30, 40, 50, 100]); // el primero es el exacto, sin redondear
+    expect(quickCashAmounts(4.5)[0]).toBe(4.5);
+    expect(quickCashAmounts(20)).toEqual([20, 50, 100, 200]);
   });
 });

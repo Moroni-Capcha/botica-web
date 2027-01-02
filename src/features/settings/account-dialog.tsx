@@ -75,7 +75,7 @@ export function AccountDialog({ account, accounts, branches, currentUserId, onCl
             ]}
           />
           <p className="mt-1 text-micro text-muted">
-            {f.role === "admin" ? "Ve y opera todos los locales, reportes, asistencia y ajustes." : "Vende, cobra, recibe y traslada solo en su local. La usa el químico farmacéutico a cargo."}
+            {f.role === "admin" ? "Ve y opera todo lo que incluye tu plan." : "Vende, cobra y recibe mercadería solo en su local. La usa el químico farmacéutico a cargo."}
           </p>
         </div>
         {f.role === "encargado" && (

@@ -9,6 +9,7 @@ import { errorMessage } from "@/lib/api";
 import { useAccounts, useBranchSeries, useConfig, useSetBranchActive, useUpdateBranch, useUpdatePharmacy, useUpdateRules } from "@/lib/queries";
 import { useSessionStore } from "@/lib/auth/session-store";
 import { daysUntil } from "@/lib/domain/pharmacy";
+import { hasModule } from "@/lib/domain/account";
 import { branchErrors, contrast, docNumber, hasErrors, isHex, pharmacyErrors, planUsage, rulesErrors, RULE_LIMITS, toneShift, type Rules } from "@/lib/domain/settings";
 import { BrandMark } from "@/components/brand-mark";
 import { Button } from "@/components/ui/button";
@@ -349,6 +350,7 @@ function BranchForm({ branch, branches, series, onClose }: { branch: Branch; bra
 function Accounts({ branches, closed }: { branches: Branch[]; closed: Branch[] }) {
   const wide = useMediaQuery("(min-width: 768px)");
   const accounts = useAccounts();
+  const modules = useConfig().data?.plan.modules;
   const me = useSessionStore((s) => s.session?.user.id ?? "");
   const [editing, setEditing] = useState<StaffAccount | "new" | null>(null);
   const list = accounts.data ?? [];
@@ -365,8 +367,13 @@ function Accounts({ branches, closed }: { branches: Branch[]; closed: Branch[] }
         <div className="mr-auto min-w-0">
           <h2 className="text-sm font-semibold text-fg">Cuentas para ingresar</h2>
           <p className="mt-0.5 max-w-xl text-xs text-muted">
-            El administrador ve todos los locales y los reportes; cada cuenta de local vende, cobra y recibe solo en el suyo. El PIN para marcar asistencia de cada trabajador se cambia en{" "}
-            <Link href="/asistencia" className="font-semibold text-brand-ink underline">Asistencia</Link>.
+            El administrador ve todo; cada cuenta de local vende, cobra y recibe solo en su local.
+            {hasModule(modules, "asistencia") && (
+              <>
+                {" "}El PIN para marcar asistencia de cada trabajador se cambia en{" "}
+                <Link href="/asistencia" className="font-semibold text-brand-ink underline">Asistencia</Link>.
+              </>
+            )}
           </p>
         </div>
         <Button variant="primary" onClick={() => setEditing("new")}>

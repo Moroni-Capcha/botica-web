@@ -185,7 +185,7 @@ export function PaymentDialog({ totals, itemsCount, customer, yapeNumber, submit
               <div className="mt-2 flex flex-wrap gap-2">
                 {quickCashAmounts(total).map((v) => (
                   <button key={v} type="button" onClick={() => setReceived(String(v))} className={cn(hitArea, "h-11 rounded-lg bg-surface px-3 text-sm font-semibold tabular-nums ring-1 ring-line transition-[background-color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] hover:bg-sunken active:scale-[0.97]")}>
-                    {v - total < 1 && v === Math.ceil(total) ? `Exacto ${soles(total)}` : `S/ ${v}`}
+                    {v === total ? `Exacto ${soles(total)}` : `S/ ${v}`}
                   </button>
                 ))}
               </div>
