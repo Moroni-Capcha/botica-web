@@ -4,7 +4,9 @@ Estado del front: `npm run typecheck` sin errores, `npm test` en verde (648 prue
 
 ## 1. Licencia de facturación SUNAT (backend, no este repositorio)
 
-- [ ] Confirmar por escrito con el proveedor: una licencia, una instalación, empresas ilimitadas, y que migrar de servidor o reconstruir la imagen no pierde la activación. La licencia emitida dice "1 instalación"; lo hablado por audio dice ilimitado en empresas.
+- [ ] **Arquitectura prevista:** la facturación es un servicio aparte, instalado una sola vez con la licencia y encendido siempre. Digi!HME y las demás apps propias lo llaman por HTTP; cada negocio es una empresa con su `api_key`. Sirve de plan solo si la prueba de abajo sale bien; si no, se cambia de plan (otra licencia o proveedor).
+- [ ] Confirmar por escrito con el proveedor: una licencia, una instalación, empresas ilimitadas, que migrar de servidor o reconstruir la imagen no pierde la activación, y si valida en línea. La licencia emitida dice "1 instalación". Por audio (guardar los originales) Jorge dijo: licencia por código, no por empresa; empresas y clientes ilimitados.
+- [ ] **Prueba de la arquitectura** (en `beta`, antes de pagar el servidor): dos empresas de prueba en la misma instalación, una boleta y una factura de cada una, sin cruce de datos. Reiniciar el contenedor y recrearlo con los volúmenes: la licencia sigue activa (`license:status`). Cortar el internet del servidor: ver si emite o falla. Si algo falla, plan B.
 - [ ] Guardar el PDF de la licencia **fuera de los repositorios** (el secreto no se vuelve a mostrar).
 - [ ] En el servidor del backend: `LICENSE_KEY` y `LICENSE_SECRET` en el `.env`, luego `php artisan license:activate` una vez y `php artisan license:status`.
 - [ ] Docker: montar `storage` y el `.env` como volúmenes persistentes, para que recrear el contenedor no cambie la identidad de la instalación.

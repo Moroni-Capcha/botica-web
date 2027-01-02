@@ -53,6 +53,12 @@ export function PaymentDialog({ totals, itemsCount, customer, yapeNumber, submit
   const ok = docOk && rxOk && payOk && !submitting;
   const enough = rec > 0 && rec >= total;
   const missing = round2(total - rec);
+  /* Por qué el botón de cobrar está apagado: el primer dato que falta, dicho en claro. */
+  const blocker = !payOk
+    ? rec > 0 ? `Falta ${soles(missing)} para cubrir el total.` : "Escribe el monto recibido o toca “Exacto”."
+    : !docOk
+      ? doc === "factura" ? "Escribe el RUC (11 dígitos) y la razón social." : total > 700 ? "Escribe el DNI (8 dígitos): es obligatorio desde S/ 700." : "El DNI debe tener 8 dígitos."
+      : !rxOk ? "Completa los datos de la receta: número, médico y CMP." : null;
 
   /* El vuelto aparece con un golpe suave la primera vez que alcanza. */
   const changeRef = useRef<HTMLDivElement>(null);
@@ -86,7 +92,11 @@ export function PaymentDialog({ totals, itemsCount, customer, yapeNumber, submit
       size="lg"
       footer={
         <>
-          {error && <p className="mr-auto text-sm text-danger-fg" role="alert">{error}</p>}
+          {error ? (
+            <p className="mr-auto text-sm text-danger-fg" role="alert">{error}</p>
+          ) : (
+            blocker && !submitting && <p className="mr-auto text-sm text-warning-fg" role="status">{blocker}</p>
+          )}
           <Button onClick={onClose}>Cancelar</Button>
           <Button variant="primary" size="lg" disabled={!ok} loading={submitting} onClick={confirm} className="tabular-nums">
             {!submitting && <Check className="h-4 w-4" aria-hidden />}
@@ -175,7 +185,7 @@ export function PaymentDialog({ totals, itemsCount, customer, yapeNumber, submit
               <div className="mt-2 flex flex-wrap gap-2">
                 {quickCashAmounts(total).map((v) => (
                   <button key={v} type="button" onClick={() => setReceived(String(v))} className={cn(hitArea, "h-11 rounded-lg bg-surface px-3 text-sm font-semibold tabular-nums ring-1 ring-line transition-[background-color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] hover:bg-sunken active:scale-[0.97]")}>
-                    {v - total < 1 && v === Math.ceil(total) ? `Exacto ${soles(total)}` : `S/ ${v}`}
+                    {v === total ? `Exacto ${soles(total)}` : `S/ ${v}`}
                   </button>
                 ))}
               </div>

@@ -20,7 +20,7 @@ interface PlanDef {
 const INICIO = ["panel", "pos", "vencimientos", "inventario", "compras", "clientes", "caja", "comprobantes", "ajustes"];
 
 export const PLAN_CATALOG: readonly PlanDef[] = [
-  { id: "inicio", name: "Plan Inicio", basePrice: 50, maxBranches: 1, modules: INICIO },
+  { id: "inicio", name: "Plan Inicio", basePrice: 50.85, maxBranches: 1, modules: INICIO }, // 50.85 + IGV = S/ 60.00 al público
   { id: "crece", name: "Plan Crece", basePrice: 110, maxBranches: 3, modules: [...INICIO, "traslados", "reportes", "auditoria"] },
   { id: "cadena", name: "Plan Cadena", basePrice: 210, maxBranches: 10, modules: ALL_MODULES },
 ];

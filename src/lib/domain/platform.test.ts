@@ -303,7 +303,7 @@ describe("consola · métricas de la plataforma", () => {
   it("ingreso mensual: suma solo las activas, con IGV y sin IGV", () => {
     expect(monthlyRecurringRevenue([])).toEqual({ withIgv: 0, withoutIgv: 0 });
     const r = monthlyRecurringRevenue([
-      { status: "active", planId: "inicio" }, // 59,00
+      { status: "active", planId: "inicio" }, // 60,00
       { status: "active", planId: "crece" }, // 129,80
       { status: "active", planId: "cadena" }, // 247,80
       { status: "trial", planId: "cadena" },
@@ -312,7 +312,7 @@ describe("consola · métricas de la plataforma", () => {
       { status: "active", planId: null },
       { status: "active", planId: "plan-que-ya-no-existe" },
     ]);
-    expect(r).toEqual({ withIgv: 436.6, withoutIgv: 370 });
+    expect(r).toEqual({ withIgv: 437.6, withoutIgv: 370.85 });
   });
 
   it("ingreso mensual: redondea a 2 decimales", () => {
@@ -320,9 +320,9 @@ describe("consola · métricas de la plataforma", () => {
     expect(r.withIgv).toBe(908.6);
     expect(r.withoutIgv).toBe(770);
     const odd = monthlyRecurringRevenue([{ status: "active", planId: "inicio" }, { status: "active", planId: "inicio" }, { status: "active", planId: "inicio" }]);
-    expect(odd.withIgv).toBe(177);
+    expect(odd.withIgv).toBe(180);
     expect(Number.isInteger(Math.round(odd.withoutIgv * 100))).toBe(true);
-    expect(odd.withoutIgv).toBe(150);
+    expect(odd.withoutIgv).toBe(152.54);
   });
 
   it("arma el resumen completo con la misma lista", () => {
@@ -336,7 +336,7 @@ describe("consola · métricas de la plataforma", () => {
     expect(m.newTenantsByMonth.slice(-2).map((x) => x.count)).toEqual([2, 1]);
     expect(codes(m.inactive)).toEqual(["b"]);
     expect(codes(m.trialsEndingSoon)).toEqual(["b"]);
-    expect(m.monthlyRecurringRevenue).toEqual({ withIgv: 59, withoutIgv: 50 });
+    expect(m.monthlyRecurringRevenue).toEqual({ withIgv: 60, withoutIgv: 50.85 });
   });
 });
 
