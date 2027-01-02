@@ -14,6 +14,9 @@ import { CommandPalette } from "@/components/layout/command-palette";
 import { AppLoading } from "@/components/layout/app-loading";
 import { PerfWatch } from "@/components/perf-watch";
 import { NAV } from "@/lib/nav";
+import { hasModule } from "@/lib/domain/account";
+import { useAccount } from "@/lib/queries";
+import { PlanLocked } from "@/features/account/plan-locked";
 import { AccountBanner } from "@/features/account/account-banner";
 import { OfflineSyncManager } from "@/features/offline/sync-manager";
 import { ChangePasswordDialog } from "@/features/account/change-password-dialog";
@@ -25,6 +28,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const { session, hydrated, hydrate, signOut } = useSessionStore();
   const [changingPassword, setChangingPassword] = useState(false);
+  const modules = useAccount().data?.modules;
 
   useEffect(() => {
     if (!hydrated) hydrate();
@@ -63,7 +67,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar title={current?.label ?? ""} section={current?.group} user={session.user} onLogout={logout} onChangePassword={canChangePassword ? () => setChangingPassword(true) : undefined} />
         <AccountBanner />
-        <main className="min-h-0 flex-1 overflow-y-auto pb-20 md:pb-0">{children}</main>
+        <main className="min-h-0 flex-1 overflow-y-auto pb-20 md:pb-0">{current && !hasModule(modules, current.id) ? <PlanLocked label={current.label} isAdmin={canChangePassword} /> : children}</main>
       </div>
       <MobileNav user={session.user} />
       <CommandPalette user={session.user} />

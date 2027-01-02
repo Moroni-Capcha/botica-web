@@ -37,8 +37,10 @@ export default function LoginPage() {
   const [botica, setBotica] = useState<BoticaPublic | null>(null);
   const [booting, setBooting] = useState(true);
   const [lastCode, setLastCode] = useState("");
-  const [mode, setMode] = useState<Mode>("mostrador");
-  const { data: staff, isLoading, isError, refetch } = useStaff(!!botica && mode === "mostrador");
+  const [chosenMode, setMode] = useState<Mode | null>(null);
+  const { data: staff, isLoading, isError, refetch } = useStaff(!!botica && chosenMode !== "dueno");
+  // Una botica recién creada no tiene cuentas de mostrador: se abre directo en "Dueño".
+  const mode: Mode = chosenMode ?? (staff?.length === 0 ? "dueno" : "mostrador");
   const signIn = useSessionStore((s) => s.signIn);
   const [selId, setSelId] = useState<string | null>(null);
   const [pin, setPin] = useState("");
@@ -80,6 +82,7 @@ export default function LoginPage() {
   const changeBotica = () => {
     tenantStore.clear();
     setBotica(null);
+    setMode(null);
     setSelId(null);
     setPin("");
     setError(null);
@@ -143,7 +146,7 @@ export default function LoginPage() {
 
   return (
     <main className="flex min-h-dvh w-full flex-col bg-surface lg:flex-row">
-      <BrandPanel name={botica?.name ?? config?.pharmacy.name ?? "Botica"} tagline={botica?.tagline ?? config?.pharmacy.tagline} />
+      <BrandPanel name={botica?.name ?? config?.pharmacy.name ?? "Botica"} tagline={botica?.tagline ?? config?.pharmacy.tagline} modules={botica ? config?.plan.modules : undefined} />
 
       <section className="flex flex-1 justify-center px-4 py-6 sm:px-8 sm:py-10">
         <div className="my-auto w-full max-w-md">

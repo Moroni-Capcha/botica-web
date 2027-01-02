@@ -175,7 +175,7 @@ Cuando una regla falla, devuelve **el primer problema** en `message` (así lo ha
 
 | Plan (`id`) | Sin IGV | Con IGV | Locales | Módulos |
 | --- | --- | --- | --- | --- |
-| `inicio` | 50 | 59.00 | 1 | `panel pos vencimientos inventario compras clientes caja comprobantes ajustes` |
+| `inicio` | 50.85 | 60.00 | 1 | `panel pos vencimientos inventario compras clientes caja comprobantes ajustes` |
 | `crece` | 110 | 129.80 | 3 | los de `inicio` + `traslados reportes auditoria` |
 | `cadena` | 210 | 247.80 | 10 | todos (+ `asistencia`) |
 

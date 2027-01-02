@@ -137,7 +137,7 @@ En el mock, el dueño de ejemplo es `dueno@botica-huanuco.pe` con contraseña `C
 `GET /public/plans` (sin token) → `PlanOffer[]`, los planes que se pueden contratar:
 
 ```json
-[{ "id": "inicio", "name": "Plan Inicio", "priceMonthly": 59, "maxBranches": 1, "modules": ["panel", "pos", "caja"] }]
+[{ "id": "inicio", "name": "Plan Inicio", "priceMonthly": 60, "maxBranches": 1, "modules": ["panel", "pos", "caja"] }]
 ```
 
 - `priceMonthly`: soles por mes **con IGV** (18 %), con 2 decimales (`round2`). Se calcula desde el precio sin IGV (`PLAN_CATALOG` en `src/lib/domain/plans.ts`).

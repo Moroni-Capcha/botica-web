@@ -5,6 +5,7 @@ import { findPlan, listPlanOffers, priceForPlanName, priceWithIgv } from "./plan
 describe("planes", () => {
   it("el precio sale con IGV y 2 decimales", () => {
     expect(priceWithIgv(50)).toBe(59);
+    expect(priceWithIgv(50.85)).toBe(60);
     expect(priceWithIgv(110)).toBe(129.8);
     expect(priceWithIgv(210)).toBe(247.8);
   });
