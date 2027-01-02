@@ -28,7 +28,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const { session, hydrated, hydrate, signOut } = useSessionStore();
   const [changingPassword, setChangingPassword] = useState(false);
-  const modules = useAccount().data?.modules;
+  const modules = useAccount(!!session).data?.modules;
 
   useEffect(() => {
     if (!hydrated) hydrate();
